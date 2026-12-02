@@ -79,7 +79,7 @@ function montarPainel(overrides) {
     trava,
     parceiro,
     dados: new DadosDoDia({ pasta: cfg.logs.pasta, fuso: cfg.agenda.fusoHorario }),
-    cfg: { fuso: cfg.agenda.fusoHorario, origensPermitidas: p.origensPermitidas, proxySegredo: p.proxySegredo, ipsPermitidos: p.ipsPermitidos },
+    cfg: { fuso: cfg.agenda.fusoHorario, origensPermitidas: p.origensPermitidas, proxySegredo: p.proxySegredo, ipsPermitidos: p.ipsPermitidos, proxyLocal: p.proxyLocal },
     configuracao: retratoDaConfiguracao(cfg),
     logger: log,
   });

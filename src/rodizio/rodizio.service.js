@@ -119,8 +119,11 @@ class RodizioService {
       this.termometro = termometroRemoto(this.filaParaOutroLado);
     }
     if (this.robos) this.robos.modoAtual = () => this.modoDosRobos();
-    /** Fixos na URA de vez (FIXOS_PERMANENTES_URA): a regra do ocioso não vale para eles. */
+    /** Na URA de vez: os fixos (FIXOS_PERMANENTES_URA) e [NOVO] os elegíveis do dia (ELEGIVEIS_PERMANENTES_URA).
+     *  A regra do ocioso, o excesso da URA cheia e o "Alocar todos no Ativo" não valem para eles. */
     this.permanentes = new Set();
+    /** [NOVO] Quais dos permanentes estão lá por serem elegíveis do dia (e não fixos): para o painel e o log. */
+    this.elegiveisPermanentes = new Set();
     /** ramais sem grupo do Ativo identificável (aviso uma vez por ramal) */
     this.semGrupoAvisados = new Set();
 
@@ -391,19 +394,42 @@ class RodizioService {
     };
   }
 
-  /** Relê os fixos (a equipe pode mudar na Argus); se a Argus não responder, mantém a última lista. */
+  /**
+   * Relê os fixos (a equipe pode mudar na Argus; se a Argus não responder, mantém a última lista) e
+   * [NOVO] soma os elegíveis do dia (lista do roteador), que também ficam na URA de vez.
+   */
   async atualizarPermanentes() {
-    if (!this.fixos) return;
-    let novos;
-    try {
-      novos = new Set([...(await this.fixos())].map(String));
-    } catch (e) {
-      this.log.debug(`Fixos indisponíveis agora: ${e.message}`);
-      return;
+    const comElegiveis = Boolean(this.cfg.elegiveisPermanentesUra && this.elegiveis?.ramaisDoDia);
+    if (!this.fixos && !comElegiveis) return;
+    let fixos = this.fixosUra ?? new Set();
+    if (this.fixos) {
+      try {
+        fixos = new Set([...(await this.fixos())].map(String));
+      } catch (e) {
+        this.log.debug(`Fixos indisponíveis agora: ${e.message}`);
+      }
     }
+    this.fixosUra = fixos;
+    let doDia = new Set();
+    if (comElegiveis) {
+      await this.elegiveis.atualizar();
+      doDia = new Set([...this.elegiveis.ramaisDoDia()].map(String).filter((r) => !fixos.has(r)));
+    }
+    const novos = new Set([...fixos, ...doDia]);
     const mudou = novos.size !== this.permanentes.size || [...novos].some((r) => !this.permanentes.has(r));
     this.permanentes = novos;
-    if (mudou) this.log.info(`Fixos na URA de vez (sem a regra do ocioso): ${novos.size}${novos.size ? ` (${[...novos].join(', ')})` : ''}.`);
+    this.elegiveisPermanentes = doDia;
+    if (!mudou) return;
+    this.log.info(comElegiveis
+      ? `Na URA de vez (sem a regra do ocioso): ${fixos.size} fixo(s) + ${doDia.size} elegível(is) do dia`
+        + `${novos.size ? ` (${[...novos].join(', ')})` : ''}.`
+      : `Fixos na URA de vez (sem a regra do ocioso): ${novos.size}${novos.size ? ` (${[...novos].join(', ')})` : ''}.`);
+  }
+
+  /** [NOVO] Por que fica na URA de vez: 'fixo', 'elegível do dia' ou null. */
+  motivoPermanente(ramal) {
+    if (!this.permanentes.has(String(ramal))) return null;
+    return this.elegiveisPermanentes?.has(String(ramal)) ? 'elegível do dia' : 'fixo';
   }
 
   /** Quem saiu da URA por fora do rodízio (ex.: movido à mão) é esquecido, após carência. */
@@ -533,6 +559,12 @@ class RodizioService {
     if (classe === Classe.ATENDIMENTO) {
       this.atenderamNoAtivo.add(ramal);
       this.esperandoAtender?.delete(ramal);
+      return undefined;
+    }
+    // [NOVO] Quem fica na URA de vez (fixo ou elegível do dia) sobe assim que estiver livre no Ativo,
+    // sem precisar atender lá antes, e também na URA cheia com limite.
+    if (classe === Classe.LIVRE && this.permanentes.has(String(ramal))) {
+      await this.moverParaUra(ramal, grupo);
       return undefined;
     }
     if (!subir) return classe === Classe.LIVRE ? { ramal, grupo, classe } : undefined;
@@ -1080,7 +1112,7 @@ class RodizioService {
       const nome = this.statusUra.get(ramal)?.detalhe?.nome ?? null;
       if (robos.has(String(ramal)) || ehOperadorVirtual(nome)) continue; // robô: nem conta
       if (this.permanentes.has(String(ramal))) {
-        ignorados.push({ ramal, nome, motivo: 'fixo' });
+        ignorados.push({ ramal, nome, motivo: this.motivoPermanente(ramal) });
         continue;
       }
       if (this.travadoEm(ramal) === 'ura') {
@@ -1253,7 +1285,9 @@ class RodizioService {
         classe: s?.classe ?? null,
         livreDesde: s?.livreDesde ? new Date(s.livreDesde).toISOString() : null,
         emCarencia: Boolean(s?.emCarencia),
-        fixo: this.permanentes.has(String(ramal)),
+        fixo: this.motivoPermanente(ramal) === 'fixo',
+        // [NOVO] elegível do dia: fica na URA de vez como os fixos (ELEGIVEIS_PERMANENTES_URA)
+        elegivelDoDia: this.motivoPermanente(ramal) === 'elegível do dia',
         // [NOVO] painel do receptivo: virtual (robô na lista), tipo da pausa e desde quando no status
         virtual: robos.has(String(ramal)) || ehOperadorVirtual(s?.detalhe?.nome),
         pausa: s?.classe === Classe.OUTRO ? s?.detalhe?.pausa ?? null : null,
@@ -1262,7 +1296,8 @@ class RodizioService {
         // [NOVO] quanto falta para voltar ao Ativo, ou por que não volta (só para quem está livre)
         saida: s ? saidaDaUra({
           classe: s.classe, livreDesde: s.livreDesde, agora, limiteMs: this.limiteOciosoMs(ramal),
-          supervisor: this.ehContaDeSupervisor(ramal), fixo: this.permanentes.has(String(ramal)), travadoUra: travado === 'ura',
+          supervisor: this.ehContaDeSupervisor(ramal), fixo: this.permanentes.has(String(ramal)), motivoFixo: this.motivoPermanente(ramal) ?? 'fixo',
+          travadoUra: travado === 'ura',
           emTransferencia: this.emTransferencia.has(ramal), semGrupo: this.semGrupoAvisados.has(ramal),
         }) : null,
       };

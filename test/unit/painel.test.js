@@ -389,6 +389,43 @@ test('[NOVO] só os IPs da empresa pelo túnel (BENURA_IPS_PERMITIDOS no painel)
   assert.equal((await pedir('GET', '/')).status, 200, 'direto (http://IP:3010, na rede da empresa)');
 });
 
+/** [NOVO] Pedido como chega no Docker: pelo gateway da rede do Docker (não pelo 127.0.0.1). */
+function pedirDoDocker(servidor, caminho, extras = {}, endereco = '::ffff:172.19.0.1') {
+  const { Readable } = require('stream');
+  const req = Object.assign(Readable.from([]), {
+    method: 'GET', url: caminho, headers: { host: 'benura', ...Object.fromEntries(Object.entries(extras).map(([k, v]) => [k.toLowerCase(), v])) },
+    socket: { remoteAddress: endereco },
+  });
+  return new Promise((resolve) => {
+    const res = { headersSent: false, writeHead(status) { this.status = status; this.headersSent = true; }, setHeader() {}, end() { resolve(this.status); } };
+    servidor.emit('request', req, res);
+  });
+}
+
+test('[NOVO] no Docker (PAINEL_PROXY_LOCAL), o túnel pelo gateway do Docker passa pelo bloqueio de IPs (IPv4 e IPv6)', async (t) => {
+  const { servidor } = await subir({ ipsPermitidos: '201.93.163.133, 2804:1b3:a5e7:c3c7::/48', proxyLocal: '172.16.0.0/12' });
+  t.after(() => servidor.close());
+  assert.equal(await pedirDoDocker(servidor, '/', { 'CF-Connecting-IP': '187.10.20.30' }), 403, 'celular no 4G (IPv4) pelo túnel');
+  assert.equal(await pedirDoDocker(servidor, '/', { 'CF-Connecting-IP': '2804:14c:1:2::5' }), 403, 'celular no 4G (IPv6) pelo túnel');
+  assert.equal(await pedirDoDocker(servidor, '/', { 'CF-Connecting-IP': '201.93.163.133' }), 200, 'IP da empresa pelo túnel');
+  assert.equal(await pedirDoDocker(servidor, '/', { 'CF-Connecting-IP': '2804:1b3:a5e7:c3c7:9::1' }), 200, 'IPv6 da empresa pelo túnel');
+  assert.equal(await pedirDoDocker(servidor, '/'), 200, 'rede da empresa (http://IP:3010, sem cabeçalho da Cloudflare)');
+
+  // Sem PAINEL_PROXY_LOCAL (como era): o pedido do túnel pelo Docker escapava do bloqueio.
+  const antes = await subir({ ipsPermitidos: '201.93.163.133' });
+  t.after(() => antes.servidor.close());
+  assert.equal(await pedirDoDocker(antes.servidor, '/', { 'CF-Connecting-IP': '187.10.20.30' }), 200);
+});
+
+test('[NOVO] lerProxiesLocais: faixas IPv4 com prefixo; o ::ffff: conta; o resto não', () => {
+  const { lerProxiesLocais } = require('../../src/painel/servidor');
+  const local = lerProxiesLocais('172.16.0.0/12, 10.0.0.5');
+  assert.ok(local('172.19.0.1') && local('::ffff:172.19.0.1') && local('172.31.255.255') && local('10.0.0.5'));
+  assert.ok(!local('172.32.0.1') && !local('10.0.0.6') && !local('187.10.20.30') && !local('::1') && !local(''));
+  assert.ok(!lerProxiesLocais('')('172.19.0.1'), 'vazio: nada');
+  assert.ok(!lerProxiesLocais('lixo, 300.1.1.1/8, 1.2.3.4/40')('1.2.3.4'), 'faixas inválidas ignoradas');
+});
+
 test('[NOVO] sem BENURA_IPS_PERMITIDOS no painel, o túnel continua como antes', async (t) => {
   const { servidor, pedir } = await subir();
   t.after(() => servidor.close());

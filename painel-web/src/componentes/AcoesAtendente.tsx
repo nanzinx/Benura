@@ -3,14 +3,14 @@
  * Argus: pausar (tipos da própria Argus), sair da pausa, ficar disponível, mandar para o
  * Ativo / trazer para a URA (fica travado lá até liberar) e deslogar.
  * No computador abre ao lado do botão; no celular, como uma folha no rodapé.
- * Fecha ao escolher, ao clicar fora, com Esc ou ao rolar a página.
+ * Fecha ao escolher, ao clicar fora, com Esc ou ao rolar a página. [NOVO] Aberto, o painel não atualiza.
  */
 
 import { clsx } from 'clsx';
 import { ArrowLeft, ArrowRightLeft, ChevronRight, Coffee, LoaderCircle, LogOut, MoreVertical, Play, Unlock, UserCheck } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useAcaoOperador, usePausasDisponiveis } from '../dados';
+import { SegurarAoVivo, useAcaoOperador, usePausasDisponiveis } from '../dados';
 import type { Classe, OndeTravado } from '../tipos';
 import { useRetorno } from '../ui/retorno';
 import { usePode } from '../sessao';
@@ -55,6 +55,14 @@ export function AcoesAtendente({ a }: { a: Atendente }) {
   const pode = usePode('supervisor');
 
   const fechar = () => { setAberto(false); setTela('acoes'); };
+
+  // [NOVO] Aberto, segura a atualização automática do painel: a lista não reordena e o menu não some.
+  const segurarAoVivo = useContext(SegurarAoVivo);
+  useEffect(() => {
+    if (!aberto) return undefined;
+    segurarAoVivo(true);
+    return () => segurarAoVivo(false);
+  }, [aberto, segurarAoVivo]);
 
   // Posição: abaixo (ou acima, se não couber) do botão, alinhado à direita; no celular, folha no rodapé.
   useLayoutEffect(() => {

@@ -88,6 +88,37 @@ class ErroPainel extends Error {
 
 const LOCAL = /^(127\.|::1$|::ffff:127\.)/;
 
+/** IPv4 (também o ::ffff:a.b.c.d) como número; null se não for IPv4. */
+function ipv4(texto) {
+  const m = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/i.exec(String(texto ?? '').trim());
+  if (!m || m.slice(1).some((x) => Number(x) > 255)) return null;
+  return m.slice(1).reduce((acc, x) => acc * 256 + Number(x), 0);
+}
+
+/**
+ * [NOVO] PAINEL_PROXY_LOCAL: faixas IPv4 (com /prefixo) que contam como "este PC". No Docker, o túnel
+ * (cloudflared no Windows) chega ao container pelo gateway da rede do Docker (ex.: 172.19.0.1), não pelo
+ * 127.0.0.1: sem isso, o pedido da internet parecia vir da rede da empresa e escapava do bloqueio de IPs.
+ * @returns {(endereco: string) => boolean}
+ */
+function lerProxiesLocais(texto) {
+  const faixas = String(texto ?? '').split(/[,\s]+/).filter(Boolean).map((f) => {
+    const [ip, prefixo = '32'] = f.split('/');
+    const n = ipv4(ip);
+    const bits = Number(prefixo);
+    if (n === null || !/^\d+$/.test(prefixo) || bits > 32) return null;
+    const tamanho = 2 ** (32 - bits);
+    return { inicio: Math.floor(n / tamanho) * tamanho, tamanho };
+  }).filter(Boolean);
+  return (endereco) => {
+    const n = ipv4(endereco);
+    return n !== null && faixas.some((f) => n >= f.inicio && n < f.inicio + f.tamanho);
+  };
+}
+
+/** Pedido feito deste PC (ou, no Docker, pelo gateway da rede do Docker): marcado em req.benuraLocal. */
+const doLocalhost = (req) => req.benuraLocal ?? LOCAL.test(String(req.socket.remoteAddress || ''));
+
 /** Cabeçalhos que só um proxy põe: o cloudflared (CF-Connecting-IP) e o Tailscale Funnel (X-Forwarded-*). */
 const CABECALHOS_DE_PROXY = ['cf-connecting-ip', 'x-forwarded-for', 'x-forwarded-proto', 'tailscale-funnel-request'];
 
@@ -95,7 +126,7 @@ const CABECALHOS_DE_PROXY = ['cf-connecting-ip', 'x-forwarded-for', 'x-forwarded
  * Chegou por um túnel? (o cloudflared ou o Tailscale rodam neste PC: pedido do localhost
  * com cabeçalho de proxy). O navegador do próprio servidor não manda nenhum deles.
  */
-const viaTunel = (req) => LOCAL.test(String(req.socket.remoteAddress || '')) && CABECALHOS_DE_PROXY.some((h) => req.headers[h]);
+const viaTunel = (req) => doLocalhost(req) && CABECALHOS_DE_PROXY.some((h) => req.headers[h]);
 
 /** Comparação em tempo constante (o segredo do proxy não vaza pelo tempo de resposta). */
 function iguais(a, b) {
@@ -108,7 +139,7 @@ function iguais(a, b) {
  * Veio pela Function do Cloudflare Pages (functions/api), com o segredo combinado?
  * Ela sempre chega por um túnel que roda neste PC, então pelo localhost.
  */
-const pelaFunction = (req, segredo) => Boolean(segredo) && LOCAL.test(String(req.socket.remoteAddress || ''))
+const pelaFunction = (req, segredo) => Boolean(segredo) && doLocalhost(req)
   && iguais(req.headers['x-benura-proxy'] ?? '', segredo);
 
 /**
@@ -517,7 +548,10 @@ function criarServidorDoPainel({ sessoes, servicos, dados, automacao, cfg, logge
     return res.end(JSON.stringify(corpo ?? null));
   }
 
+  const proxyLocal = lerProxiesLocais(cfg.proxyLocal);
   return http.createServer(async (req, res) => {
+    const endereco = String(req.socket.remoteAddress || '');
+    req.benuraLocal = LOCAL.test(endereco) || proxyLocal(endereco);
     try {
       responder(res, await atender(req));
     } catch (e) {
@@ -529,4 +563,4 @@ function criarServidorDoPainel({ sessoes, servicos, dados, automacao, cfg, logge
   });
 }
 
-module.exports = { criarServidorDoPainel };
+module.exports = { criarServidorDoPainel, lerProxiesLocais };
