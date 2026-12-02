@@ -8,6 +8,11 @@ import { useRetorno } from './ui/retorno';
 
 /** "Ao vivo" ou pausado (o botão do topo). */
 export const AoVivo = createContext(true);
+/**
+ * [NOVO] Segura a atualização automática enquanto um menu de ações está aberto (true ao abrir,
+ * false ao fechar): sem dado novo, a lista não reordena nem fecha o menu no meio da escolha.
+ */
+export const SegurarAoVivo = createContext<(segurar: boolean) => void>(() => {});
 const intervalo = (ms: number, aoVivo: boolean) => (aoVivo ? ms : false);
 
 export function useVisao() {

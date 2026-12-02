@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
-import { AoVivo } from './dados';
+import { AoVivo, SegurarAoVivo } from './dados';
 import { Entrada } from './componentes/Entrada';
 import { Faixas } from './componentes/Faixas';
 import { Topo, type Aba, ABAS } from './componentes/Topo';
@@ -27,6 +27,9 @@ export function App() {
   const [tema, escuro, trocarTema] = useTema();
   const [aba, setAba] = useState<Aba>(abaAtual);
   const [aoVivo, setAoVivo] = useState(true);
+  // [NOVO] Menus de ação abertos: enquanto houver um, os dados não atualizam (o menu não some).
+  const [menusAbertos, setMenusAbertos] = useState(0);
+  const segurarAoVivo = useCallback((segurar: boolean) => setMenusAbertos((n) => Math.max(0, n + (segurar ? 1 : -1))), []);
   // [NOVO] Entrada de boas-vindas: uma vez por dia e sempre logo depois do login; depois, os cartões em cascata.
   const [acabouDeEntrar, setAcabouDeEntrar] = useState(false);
   const [entrada, setEntrada] = useState<'mostrar' | 'cascata' | 'pronto' | null>(null);
@@ -86,7 +89,8 @@ export function App() {
   };
 
   return (
-    <AoVivo.Provider value={aoVivo}>
+    <AoVivo.Provider value={aoVivo && menusAbertos === 0}>
+      <SegurarAoVivo.Provider value={segurarAoVivo}>
       <div className="min-h-screen">
         <Topo aba={aba} tema={tema} escuro={escuro} trocarTema={trocarTema} aoVivo={aoVivo} alternarAoVivo={() => setAoVivo((v) => !v)} sair={sair} />
         <Faixas />
@@ -105,6 +109,7 @@ export function App() {
           BenURA · Benconsig · atalhos: <kbd className="font-sans">1</kbd>–<kbd className="font-sans">{ABAS.length}</kbd> trocam de aba, <kbd className="font-sans">P</kbd> pausa
         </footer>
       </div>
+      </SegurarAoVivo.Provider>
     </AoVivo.Provider>
   );
 }
