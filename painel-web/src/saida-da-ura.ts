@@ -11,6 +11,7 @@ export interface TextoDaSaida { texto: string; tom: 'neutro' | 'alerta' | 'info'
 
 const FICA: Record<string, TextoDaSaida> = {
   fixo: { texto: 'fica: fixo', tom: 'info', dica: 'Fixo: fica na URA de vez, sem a regra do ocioso.' },
+  'elegível do dia': { texto: 'fica: meta', tom: 'info', dica: 'Bateu a meta ontem ou hoje: fica na URA o dia todo, sem a regra do ocioso.' },
   'travado à mão': { texto: 'fica: travado à mão', tom: 'info', dica: 'Posto na URA pelo painel: fica até alguém clicar em "Liberar para o rodízio".' },
   'conta de supervisor': { texto: 'sai já: conta de supervisor', tom: 'alerta', dica: 'Conta de supervisor não fica na URA: volta ao Ativo no próximo ciclo.' },
   'em transferência': { texto: 'transferindo', tom: 'neutro', dica: 'A troca de grupo está em andamento.' },

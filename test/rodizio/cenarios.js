@@ -435,6 +435,20 @@ const CENARIOS = {
     await aguardar(() => r.transferencias().includes('201→2'), { descricao: '201 atendeu no Ativo → URA' });
   },
 
+  async 'URA: elegível do dia (meta, posto pelo roteador) fica na URA de vez, mesmo ocioso'(r) {
+    await esperar(9000); // TEMPO_MIN é 6 s
+    if (r.transferencias().some((t) => t.startsWith('201→'))) throw new Error(`o elegível do dia saiu da URA: ${r.transferencias()}`);
+    if (!r.saida.join('').includes('elegível(is) do dia')) throw new Error('não registrou os elegíveis permanentes');
+    const health = await (await r.saude());
+    if (!health.fixosPermanentes.includes('201')) throw new Error(`health: ${JSON.stringify(health.fixosPermanentes)}`);
+  },
+
+  async 'Ativo: elegível do dia livre sobe na hora, sem precisar atender; quem não é elegível fica'(r) {
+    await aguardar(() => r.transferencias().includes('101→2'), { timeoutMs: 12_000, descricao: '101 (elegível) livre no Ativo → URA' });
+    await esperar(2000);
+    if (r.transferencias().some((t) => t.startsWith('100→'))) throw new Error(`subiu quem não é elegível: ${r.transferencias()}`);
+  },
+
   async 'URA: fixo de OPERADORES_FIXOS_URA/EQUIPES_FIXAS_URA fica na URA de vez, mesmo ocioso'(r) {
     await esperar(9000); // TEMPO_MIN é 6 s
     if (r.transferencias().some((t) => t.startsWith('201→'))) throw new Error(`o fixo saiu da URA: ${r.transferencias()}`);
@@ -1169,11 +1183,19 @@ const VARIACOES = {
   'URA: quem já estava na URA (não movido) e fica ocioso volta ao grupo do supervisor': URA_COM_201_NAO_MOVIDO,
   // Grupos relidos só a cada 60 s: a volta à URA não pode depender dessa releitura.
   'URA: fixo (posto na URA pelo roteador) ocioso vai ao Ativo e volta à URA ao atender lá': {
-    ...URA_COM_201_NAO_MOVIDO, env: { REFRESH_GRUPOS_MS: '60000', RODIZIO_SO_ELEGIVEIS: '1' },
+    ...URA_COM_201_NAO_MOVIDO, env: { REFRESH_GRUPOS_MS: '60000', RODIZIO_SO_ELEGIVEIS: '1', ELEGIVEIS_PERMANENTES_URA: 'false' },
     preparar: ({ pasta }) => escreverVendas(pasta, { 100: 'ATIVO', 201: 'URA' }),
   },
   'URA: fixo de OPERADORES_FIXOS_URA/EQUIPES_FIXAS_URA fica na URA de vez, mesmo ocioso': {
     ...URA_COM_201_NAO_MOVIDO, env: { OPERADORES_FIXOS_URA: '201' },
+  },
+  'URA: elegível do dia (meta, posto pelo roteador) fica na URA de vez, mesmo ocioso': {
+    ...URA_COM_201_NAO_MOVIDO, env: { RODIZIO_SO_ELEGIVEIS: '1' },
+    preparar: ({ pasta }) => escreverVendas(pasta, { 100: 'ATIVO', 201: 'URA' }),
+  },
+  'Ativo: elegível do dia livre sobe na hora, sem precisar atender; quem não é elegível fica': {
+    env: { RODIZIO_SO_ELEGIVEIS: '1' },
+    preparar: ({ pasta }) => escreverVendas(pasta, { 100: 'ATIVO', 101: 'URA' }),
   },
   'Ativo: sem a lista do dia do roteador, só os fixos sobem (e avisa)': { env: { RODIZIO_SO_ELEGIVEIS: '1', OPERADORES_FIXOS_URA: '101' } },
   'Ativo: só elegível sobe; quem vende hoje passa a subir': {
@@ -1345,11 +1367,11 @@ const VARIACOES = {
     preparar: ({ pasta }) => escreverVendas(pasta, { 100: 'ATIVO', 101: 'URA' }),
   },
   'URA cheia: ninguém sobe só por estar no Ativo; quem atender sobe mesmo sem ser elegível; a regra do ocioso vale': {
-    env: { RODIZIO_SO_ELEGIVEIS: '1' },
+    env: { RODIZIO_SO_ELEGIVEIS: '1', ELEGIVEIS_PERMANENTES_URA: 'false' },
     preparar: ({ pasta }) => escreverVendas(pasta, { 100: 'ATIVO', 101: 'URA' }),
   },
   'Alocar todos no Ativo: ninguém sobe até retomar; ao retomar, quem é elegível vai para a URA na hora': {
-    env: { RODIZIO_SO_ELEGIVEIS: '1' },
+    env: { RODIZIO_SO_ELEGIVEIS: '1', ELEGIVEIS_PERMANENTES_URA: 'false' },
     preparar: ({ pasta }) => escreverVendas(pasta, { 100: 'ATIVO', 101: 'URA' }),
   },
   'URA cheia em DRY_RUN: simula a ida de quem atendeu uma vez só': { env: { DRY_RUN: '1' } },

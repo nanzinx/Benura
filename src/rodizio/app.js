@@ -69,6 +69,7 @@ const configDoRodizio = (cfg) => ({
   alinharAposMs: cfg.argus.alinharAposMs,
   fusoHorario: cfg.agenda.fusoHorario,
   fixosPermanentesUra: cfg.regras.fixosPermanentesUra,
+  elegiveisPermanentesUra: cfg.regras.elegiveisPermanentesUra,
 });
 
 /** [NOVO] Clientes do webhook de transferências e quem avisa (o mesmo módulo do roteador). */

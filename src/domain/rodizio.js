@@ -93,12 +93,12 @@ function deveVoltarAoAtivo({ classe, livreDesde, agora, ociosoMs, movido, offlin
  *           fixo?: boolean, travadoUra?: boolean, emTransferencia?: boolean, semGrupo?: boolean }} e
  * @returns {{ emMs: number|null, limiteMs: number, motivo: string|null }|null} null para quem não está livre
  */
-function saidaDaUra({ classe, livreDesde, agora, limiteMs, supervisor, fixo, travadoUra, emTransferencia, semGrupo }) {
+function saidaDaUra({ classe, livreDesde, agora, limiteMs, supervisor, fixo, motivoFixo = 'fixo', travadoUra, emTransferencia, semGrupo }) {
   if (classe !== Classe.LIVRE) return null;
   const falta = Number.isFinite(livreDesde) ? Math.max(0, livreDesde + limiteMs - agora) : null;
   if (emTransferencia) return { emMs: null, limiteMs, motivo: 'em transferência' };
   if (supervisor && !travadoUra) return { emMs: 0, limiteMs, motivo: 'conta de supervisor' };
-  if (fixo) return { emMs: null, limiteMs, motivo: 'fixo' };
+  if (fixo) return { emMs: null, limiteMs, motivo: motivoFixo };
   if (travadoUra) return { emMs: null, limiteMs, motivo: 'travado à mão' };
   return { emMs: falta, limiteMs, motivo: semGrupo ? 'sem grupo do Ativo' : null };
 }

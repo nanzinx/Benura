@@ -82,6 +82,11 @@ class ElegiveisUra {
     return (this.ramais || this.fixosSemLista).has(String(ramal));
   }
 
+  /** [NOVO] Os ramais da lista do dia do roteador (vazio sem a lista: aí só os fixos ficam de vez). */
+  ramaisDoDia() {
+    return this.ramais instanceof Set ? new Set(this.ramais) : new Set();
+  }
+
   resumo() {
     const disponivel = this.ramais instanceof Set;
     return { disponivel, total: disponivel ? this.ramais.size : this.fixosSemLista.size };

@@ -317,6 +317,10 @@ function carregarConfig(overrides = {}) {
       // true (padrão): fixos e equipes fixas ficam na URA de vez, sem a regra do ocioso.
       // false: depois de subir, seguem o rodízio (ociosos vão ao Ativo e voltam ao atender lá).
       fixosPermanentesUra: envBool('FIXOS_PERMANENTES_URA', true),
+      // [NOVO] true (padrão): todos os elegíveis do dia (meta de ontem, venda hoje acima da meta) também
+      // ficam na URA de vez, como os fixos: sem a regra do ocioso, sem o excesso da URA cheia e fora do
+      // "Alocar todos no Ativo"; livres no Ativo sobem sem precisar atender lá. false: seguem o rodízio.
+      elegiveisPermanentesUra: envBool('ELEGIVEIS_PERMANENTES_URA', true),
       // [NOVO] Contas operacionais de supervisores (ex.: "Ariel Souza da Conceicao", supervisora "Ariel
       // Conceicao") não ficam na URA. Automático pelo nome; mais/menos ramais à mão.
       contasSupervisores: {
