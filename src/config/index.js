@@ -470,6 +470,9 @@ function carregarConfig(overrides = {}) {
     proxySegredo: env('PAINEL_PROXY_SEGREDO', ''),
     // [NOVO] Só estes IPs entram pelo túnel (a mesma lista do Pages). Vazio = sem bloqueio aqui.
     ipsPermitidos: env('BENURA_IPS_PERMITIDOS', ''),
+    // [NOVO] Faixas IPv4 que contam como "este PC" para reconhecer o túnel. O docker-compose.yml põe a
+    // rede do Docker (o túnel chega pelo gateway dela, não pelo 127.0.0.1). Fora do Docker, vazio.
+    proxyLocal: env('PAINEL_PROXY_LOCAL', ''),
   };
 
   // --- [NOVO] Dois PCs (servidor e reserva): só um age de verdade na Argus ---

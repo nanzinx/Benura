@@ -35,6 +35,12 @@ services:
       - path: .env
       - path: .env.docker
         required: false
+    environment:
+      # [NOVO] No Docker, o túnel (cloudflared no Windows) e a rede da empresa chegam ao painel pelo
+      # gateway da rede do Docker (ex.: 172.19.0.1), não pelo 127.0.0.1. O painel trata essa faixa
+      # como "este PC": aí o pedido com cabeçalho da Cloudflare é reconhecido como túnel e passa pelo
+      # bloqueio de IPs (BENURA_IPS_PERMITIDOS). Quem vem da rede da empresa não traz esse cabeçalho.
+      PAINEL_PROXY_LOCAL: 172.16.0.0/12
     volumes:
       # Estado do dia, chaves (painel-segredo.key, perfis-segredo.key), logs e os JSON da esteira.
       - ./dados:/dados
