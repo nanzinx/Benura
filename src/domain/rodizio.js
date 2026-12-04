@@ -163,7 +163,15 @@ const motivoDaVolta = ({ classe, livreDesde, agora }) => (classe === Classe.OFFL
  *
  * @returns {{ alvo: number, livres: number, motivo: string, deUmaVez?: boolean }}  deUmaVez: liga sem os degraus
  */
-function alvoDeRobos({ ramaisUra, status, agora, total, cfg }) {
+function alvoDeRobos(entrada) {
+  const decisao = alvoSemTeto(entrada);
+  // [NOVO] Teto do mapa de risco (botão "Teto do mapa"): até onde ficou na meta com esse tanto de livres.
+  const teto = decisao.livres > 0 ? entrada.cfg.tetoPorLivres?.(decisao.livres) : null;
+  if (!(teto > 0) || decisao.alvo <= teto) return decisao;
+  return { ...decisao, alvo: teto, motivo: `${decisao.motivo}; teto do mapa com ${decisao.livres} livre(s): ${teto}` };
+}
+
+function alvoSemTeto({ ramaisUra, status, agora, total, cfg }) {
   const nenhum = (motivo) => ({ alvo: 0, livres: 0, motivo });
   const semVisibilidade = ramaisUra.some((r) => {
     const info = status.get(r);

@@ -276,3 +276,29 @@ test('[NOVO] trava manual do painel: venda de quem está travado no Ativo fica r
   await ctx.svc.monitorarVendas();
   assert.deepEqual(ctx.movimentos.filter(([, fila]) => fila === 'URA').map(([r]) => r).sort(), ['2', '9'], 'liberados: sobem');
 });
+
+test('[NOVO] fixo que passa da meta entra na venda do dia, sem mover (nem quando está segurado no Ativo)', async () => {
+  const travas = { 9: 'ativo' };
+  const ctx = montar({ ontem: [v('7', 0), v('9', 0)], hoje: [], travas, fixosUra: ['7', '9'] });
+  await ctx.svc.executarCargaInicial();
+  ctx.movimentos.length = 0;
+  ctx.vendas.hoje = [v('7', 50_000), v('9', 10)];
+  await ctx.svc.monitorarVendas();
+  assert.equal(ctx.svc.estado.vendedores['7'].promovidoNoDia, false, 'R$ 50.000 exatos não contam');
+
+  ctx.vendas.hoje = [v('7', 61_000), v('9', 72_000)];
+  await ctx.svc.monitorarVendas();
+  for (const r of ['7', '9']) {
+    const reg = ctx.svc.estado.vendedores[r];
+    assert.equal(reg.promovidoNoDia, true, `ramal ${r}`);
+    assert.ok(reg.promovidoEm, 'com a hora');
+  }
+  assert.equal(ctx.svc.estado.vendedores['9'].vendaQueDisparou, 72_000);
+  assert.deepEqual(ctx.movimentos, [], 'ninguém é movido');
+  assert.equal(ctx.salvos.length > 0, true, 'grava o estado');
+
+  const antes = ctx.svc.estado.vendedores['7'].promovidoEm;
+  ctx.vendas.hoje = [v('7', 90_000)];
+  await ctx.svc.monitorarVendas();
+  assert.equal(ctx.svc.estado.vendedores['7'].promovidoEm, antes, 'uma vez por dia');
+});

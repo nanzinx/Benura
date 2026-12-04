@@ -148,6 +148,14 @@ function montarRodizio(overrides, { papel: pedido = null } = {}) {
     uraCheia: comPessoas ? new UraCheia({ arquivo: cfgRodizio.arquivoUraCheia, fusoHorario: cfg.agenda.fusoHorario, logger: log.filho('rodizio') }) : null,
     // Fixos e equipes fixas (ex.: a do Robson): ficam na URA de vez, sem a regra do ocioso.
     fixos: comPessoas && cfg.regras.fixosPermanentesUra ? lerFixos(cfg, diretorio) : null,
+    // [NOVO] botão "Regra do fixo": elegíveis do dia na URA de vez (desligado = regra do ocioso)
+    regraDoFixo: comPessoas ? new Interruptor({
+      nome: 'Regra do fixo (elegíveis do dia na URA de vez)', arquivo: cfgRodizio.arquivoRegraDoFixo, padrao: cfgRodizio.elegiveisPermanentesUra, logger: log.filho('rodizio'),
+    }) : null,
+    // [NOVO] botão "Teto do mapa": o automático não liga mais robôs que o teto do mapa de risco
+    tetoDoMapa: comRobos ? new Interruptor({
+      nome: 'Teto do mapa nos robôs', arquivo: cfgRodizio.arquivoTetoDoMapa, padrao: cfgRodizio.tetoDoMapaPadrao, logger: log.filho('robos'),
+    }) : null,
     panico: comRobos ? new Interruptor({
       nome: 'Pânico dos robôs', arquivo: cfgRodizio.arquivoPanico, padrao: cfgRodizio.panicoPadrao, logger: log.filho('robos'),
     }) : null,

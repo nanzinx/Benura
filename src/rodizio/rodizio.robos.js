@@ -17,6 +17,10 @@ const MOTIVO_NO_MAPA = Object.freeze({
 });
 const { robosPorLivrePelaTaxa, roboMinutos, CALCULO_PADRAO } = require('../domain/robos-por-taxa');
 const { dataLocal } = require('../utils/datas');
+const { tetosDoMapa } = require('../domain/mapa-risco');
+
+/** [NOVO] De quanto em quanto tempo o teto do mapa (30 dias) é recalculado. */
+const TETO_DO_MAPA_MS = 5 * 60_000;
 
 /** Quanto tempo de fotos da URA o raio-x dos callbacks guarda (o relatório chega com até alguns minutos de atraso). */
 const FOTOS_MS = 15 * 60_000;
@@ -114,6 +118,7 @@ const metodosDosRobos = {
         maxComUmLivre: this.maxComUmLivreAgora(agora),
         todosComLivres: this.todosComLivresAgora(agora),
         comUmLivre: this.comUmLivreAgora(agora),
+        tetoPorLivres: (livres) => this.tetoDoMapaPara(livres, agora),
         statusDaUra: this.statusAtualDaUra(),
         // Com poll lento, o status "envelhece" entre ciclos: não pode virar "sem visibilidade".
         validadeStatusMs: Math.max(VALIDADE_STATUS_MS, this.cfg.pollUraMs * 2 + 1000),
@@ -465,6 +470,44 @@ const metodosDosRobos = {
     const mudou = this.panico.definir(ligado);
     this.avaliarRobos().catch((e) => this.log.erro(`Falha ao avaliar robôs após mudar o pânico: ${e.message}`));
     return { ...this.panico.resumo(), mudou };
+  },
+
+  /**
+   * [NOVO] O teto do mapa de risco por tanto de livres ({ '1': 20, '2': 40, '3': null, '4+': null }).
+   * No de pessoas (ou tudo), do relatório dos últimos 30 dias, recalculado a cada 5 min; no de robôs, do retrato.
+   */
+  tetosDoMapaAgora(agora = Date.now()) {
+    if (this.papel === 'robos') return this.retrato?.tetosDoMapa ?? null;
+    if (!this.estatisticas?.periodo) return null;
+    if (this.tetosDoMapaCache && agora - this.tetosDoMapaCache.em < TETO_DO_MAPA_MS) return this.tetosDoMapaCache.tetos;
+    let tetos = this.tetosDoMapaCache?.tetos ?? null;
+    try {
+      tetos = tetosDoMapa(this.estatisticas.periodo(30, agora).mapaRisco);
+    } catch (e) {
+      this.log.debug(`Teto do mapa indisponível agora: ${e.message}`);
+    }
+    this.tetosDoMapaCache = { em: agora, tetos };
+    return tetos;
+  },
+
+  /** [NOVO] Botão "Teto do mapa" ligado? (sem o interruptor, desligado) */
+  tetoDoMapaLigado() {
+    return Boolean(this.tetoDoMapa?.ligado());
+  },
+
+  /** [NOVO] O teto do mapa que vale agora para `livres` (null = sem teto: botão desligado, sem dado ou 41+ na meta). */
+  tetoDoMapaPara(livres, agora = Date.now()) {
+    if (!this.tetoDoMapaLigado() || !(livres >= 1)) return null;
+    const teto = this.tetosDoMapaAgora(agora)?.[livres >= 4 ? '4+' : String(Math.floor(livres))];
+    return Number.isFinite(teto) && teto > 0 ? teto : null;
+  },
+
+  /** [NOVO] POST/DELETE /robos/teto-do-mapa: o automático respeita (ou não) o teto do mapa. */
+  definirTetoDoMapa(ligado) {
+    if (!this.tetoDoMapa) throw new Error('Teto do mapa indisponível neste serviço.');
+    const mudou = this.tetoDoMapa.definir(Boolean(ligado));
+    this.avaliarRobos().catch((e) => this.log.erro(`Falha ao avaliar robôs após mudar o teto do mapa: ${e.message}`));
+    return { ...this.tetoDoMapa.resumo(), mudou };
   },
 
   /** POST /robos/por-livre: a supervisão ajusta na hora. @returns {object} resumo do ajuste */

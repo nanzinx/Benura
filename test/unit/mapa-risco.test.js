@@ -55,3 +55,19 @@ test('[NOVO] mapa de risco: quem chama pode dizer se o callback foi invisível (
   anotar(m, { livres: 2, robos: 45, status: 'calma' }, { derivou: false }); // sem a informação: a foto decide
   assert.deepEqual(m['2|41+|calma'], { leads: 0, fila: 1, invisiveis: 2 });
 });
+
+test('[NOVO] tetosDoMapa: o fim da última faixa larga na meta; 41+ na meta ou sem amostra = sem teto', () => {
+  const { tetosDoMapa } = require('../../src/domain/mapa-risco');
+  const mapa = {
+    // 1 livre: 1-20 na meta (juntando 1-10 e 11-20, e dois status), 21-40 fora → teto 20
+    '1|1-10|normal': { leads: 30, fila: 0 }, '1|11-20|calma': { leads: 30, fila: 0 }, '1|21-30|normal': { leads: 60, fila: 2 },
+    // 2 livres: 1-20 pouca amostra (pula), 21-40 na meta, 41+ fora → teto 40
+    '2|1-10|normal': { leads: 10, fila: 1 }, '2|31-40|normal': { leads: 300, fila: 1 }, '2|41+|normal': { leads: 100, fila: 3 },
+    // 3 livres: tudo na meta até 41+ → sem teto
+    '3|41+|agressiva': { leads: 400, fila: 1 },
+    // 4+: a menor já fora → o mapa não sabe
+    '4+|1-10|normal': { leads: 100, fila: 5 },
+  };
+  assert.deepEqual(tetosDoMapa(mapa), { 1: 20, 2: 40, 3: null, '4+': null });
+  assert.deepEqual(tetosDoMapa(undefined), { 1: null, 2: null, 3: null, '4+': null });
+});

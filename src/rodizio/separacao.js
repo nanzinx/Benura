@@ -141,6 +141,8 @@ function montarRetrato(svc, agora) {
     uraCheia: Boolean(svc.emUraCheia(agora)),
     ultimoWebhookEm: svc.ultimoWebhookEm || 0,
     desligandoAutomacao: Boolean(svc.desligandoAutomacao),
+    // [NOVO] o teto do mapa de risco (30 dias) por tanto de livres: quem tem o relatório é o de pessoas
+    tetosDoMapa: svc.tetosDoMapaAgora(agora),
   };
 }
 
@@ -162,7 +164,7 @@ function aplicarRetrato(svc, retrato, recebidoEm) {
 }
 
 /** Do resumo dos robôs, o que o /health do de pessoas (e a tela) mostra. */
-const CAMPOS_DO_RESUMO = ['robos', 'panico', 'ajusteRobos', 'ultimoLivreSaindo', 'gruposRobos', 'gruposRobosDisponiveis', 'grupoRobos'];
+const CAMPOS_DO_RESUMO = ['robos', 'tetoDoMapa', 'panico', 'ajusteRobos', 'ultimoLivreSaindo', 'gruposRobos', 'gruposRobosDisponiveis', 'grupoRobos'];
 function resumoParaPessoas(svc) {
   // Um erro aqui não pode derrubar a conversa (o de pessoas pararia os robôs achando que este caiu).
   try {

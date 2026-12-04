@@ -285,6 +285,11 @@ function carregarConfig(overrides = {}) {
       arquivoTrava: env('RODIZIO_LOCK_FILE', path.join(DADOS, 'argus.lock')),
       // URA cheia (GET /ura): ligada pela supervisão, vale até desligar ou virar o dia.
       arquivoUraCheia: env('RODIZIO_URA_CHEIA_FILE', path.join(DADOS, 'state-ura-cheia.json')),
+      // [NOVO] Botão "Regra do fixo" do painel (elegíveis do dia na URA de vez): vale até alguém trocar.
+      arquivoRegraDoFixo: env('RODIZIO_REGRA_DO_FIXO_FILE', path.join(DADOS, 'state-regra-do-fixo.json')),
+      // [NOVO] Botão "Teto do mapa" do painel (o automático não liga mais robôs que o teto do mapa de risco).
+      arquivoTetoDoMapa: env('ROBOS_TETO_DO_MAPA_FILE', path.join(DADOS, 'state-teto-do-mapa.json')),
+      tetoDoMapaPadrao: envBool('ROBOS_TETO_DO_MAPA', true),
       // [NOVO] O serviço dos robôs sem responder por isso: o de pessoas para os robôs parados (rede de segurança).
       robosSemRespostaMs: envNum('ROBOS_SEM_RESPOSTA_S', 30) * 1000,
     },
@@ -317,10 +322,11 @@ function carregarConfig(overrides = {}) {
       // true (padrão): fixos e equipes fixas ficam na URA de vez, sem a regra do ocioso.
       // false: depois de subir, seguem o rodízio (ociosos vão ao Ativo e voltam ao atender lá).
       fixosPermanentesUra: envBool('FIXOS_PERMANENTES_URA', true),
-      // [NOVO] true (padrão): todos os elegíveis do dia (meta de ontem, venda hoje acima da meta) também
-      // ficam na URA de vez, como os fixos: sem a regra do ocioso, sem o excesso da URA cheia e fora do
-      // "Alocar todos no Ativo"; livres no Ativo sobem sem precisar atender lá. false: seguem o rodízio.
-      elegiveisPermanentesUra: envBool('ELEGIVEIS_PERMANENTES_URA', true),
+      // [NOVO] "Regra do fixo" (padrão do botão no painel, aba URA e robôs): true = todos os elegíveis do dia
+      // (meta de ontem, venda hoje acima da meta) ficam na URA de vez, como os fixos: sem a regra do ocioso,
+      // sem o excesso da URA cheia e fora do "Alocar todos no Ativo"; livres no Ativo sobem sem precisar
+      // atender lá. false (padrão): a regra do ocioso vale para eles. O botão do painel vale por cima disto.
+      elegiveisPermanentesUra: envBool('ELEGIVEIS_PERMANENTES_URA', false),
       // [NOVO] Contas operacionais de supervisores (ex.: "Ariel Souza da Conceicao", supervisora "Ariel
       // Conceicao") não ficam na URA. Automático pelo nome; mais/menos ramais à mão.
       contasSupervisores: {

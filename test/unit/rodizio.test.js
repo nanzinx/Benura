@@ -575,3 +575,18 @@ test('ultimoLivreQueSai: se todos os livres vão sair, o último é o ocioso há
   assert.equal(ultimoLivreQueSai({ saindo: ['4'], ramaisUra: ['3', '4'], status }), null, 'offline não conta');
   assert.equal(ultimoLivreQueSai({ saindo: [], ramaisUra, status }), null);
 });
+
+test('[NOVO] alvoDeRobos: o teto do mapa corta o alvo pelos livres de agora; sem teto, a conta de sempre', () => {
+  const agora = 10_000;
+  const status = new Map(['201', '202'].map((r) => [r, { classe: Classe.LIVRE, ts: agora }]));
+  const base = { ramaisUra: ['201', '202'], status, agora, total: 58 };
+  const cfg = { porLivre: 15 };
+  assert.equal(alvoDeRobos({ ...base, cfg }).alvo, 30);
+  const comTeto = alvoDeRobos({ ...base, cfg: { ...cfg, tetoPorLivres: (l) => (l === 2 ? 20 : null) } });
+  assert.equal(comTeto.alvo, 20);
+  assert.match(comTeto.motivo, /teto do mapa com 2 livre\(s\): 20/);
+  assert.equal(alvoDeRobos({ ...base, cfg: { ...cfg, tetoPorLivres: () => 40 } }).alvo, 30, 'teto acima do alvo: nada muda');
+  assert.equal(alvoDeRobos({ ...base, cfg: { ...cfg, tetoPorLivres: () => null } }).alvo, 30);
+  // calma com todos: também respeita o teto
+  assert.equal(alvoDeRobos({ ...base, cfg: { ...cfg, todosComLivres: 2, tetoPorLivres: () => 20 } }).alvo, 20);
+});
