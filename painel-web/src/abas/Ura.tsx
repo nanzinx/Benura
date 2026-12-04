@@ -124,7 +124,7 @@ function RodizioRobos({ r }: { r: SaudeRodizio }) {
         </div>
         <div className="flex gap-6 text-right">
           <div><span className="rotulo block">Ligados agora</span><b className="text-2xl tabular-nums">{robos?.ligados ?? '–'}</b><span className="text-sm text-slate-500"> / {robos?.total ?? '–'}</span></div>
-          {modo === 'automatico' && <TetoSugerido livres={r.termometro?.livresAgora} ligados={robos?.ligados} />}
+          {modo === 'automatico' && <TetoSugerido livres={r.termometro?.livresAgora} ligados={robos?.ligados} aplicado={Boolean(r.tetoDoMapa?.ligado)} />}
           {modo === 'automatico' && (
             <div title="Robôs por humano livre: pela taxa real de derivação e a meta do status da URA">
               <span className="rotulo block">Por livre</span>
@@ -444,6 +444,27 @@ export function Ura() {
             </p>
           </Cartao>
         )}
+        {r.regraDoFixo && (
+          <Interruptor comando="ura/regra-do-fixo" titulo="Regra do fixo"
+            estado={r.regraDoFixo.ligado ? { texto: `ligada · ${r.regraDoFixo.elegiveisNaUraDeVez} na URA de vez`, tom: 'alerta' } : { texto: 'regra do ocioso (padrão)', tom: 'neutro' }}
+            resumo={r.regraDoFixo.ligado ? 'Os elegíveis do dia ficam na URA de vez, como os fixos.' : 'Os elegíveis seguem a regra do ocioso; só os fixos ficam na URA de vez.'}
+            ligar={{ texto: 'Ligar a regra do fixo', confirmar: { titulo: 'Elegíveis na URA de vez?', texto: 'Todos os elegíveis do dia (meta de ontem ou venda hoje acima da meta) ficam na URA o dia todo: a regra do ocioso não vale para eles, e livres no Ativo sobem sem precisar atender lá.' } }}
+            desligar={{ texto: 'Voltar à regra do ocioso' }}>
+            <p>Desligada (padrão): quem fica livre tempo demais na URA volta ao Ativo e sobe de novo ao atender lá. Os fixos de verdade continuam na URA de vez.</p>
+            <p>Ligada: os elegíveis do dia viram fixos até o fim do dia. Vale na hora e fica até alguém trocar.</p>
+          </Interruptor>
+        )}
+        {r.tetoDoMapa && (
+          <Interruptor comando="robos/teto-do-mapa" titulo="Teto do mapa"
+            estado={r.tetoDoMapa.ligado ? { texto: r.tetoDoMapa.agora != null ? `aplicado · até ${r.tetoDoMapa.agora} agora` : 'aplicado', tom: 'ok' } : { texto: 'só sugestão', tom: 'neutro' }}
+            resumo={r.tetoDoMapa.ligado ? 'O automático não liga mais robôs que o teto do mapa de risco.' : 'O teto do mapa aparece, mas não muda os robôs.'}
+            ligar={{ texto: 'Aplicar o teto do mapa' }}
+            desligar={{ texto: 'Só sugestão' }}>
+            <p>Com os livres de agora, até quantos robôs ficou na meta (1 callback de fila a cada 200 leads) nos últimos 30 dias. Com o teto ligado, o automático para ali, mesmo que a conta por livre dê mais.</p>
+            <p>Sem amostra suficiente, ou com 41+ robôs na meta, não há teto: vale a conta de sempre. Só no modo automático.</p>
+            {r.tetoDoMapa.tetos && <p>Tetos agora: {Object.entries(r.tetoDoMapa.tetos).map(([l, t]) => `${l} livre(s): ${t ?? 'sem teto'}`).join(' · ')}.</p>}
+          </Interruptor>
+        )}
         <Interruptor comando="ura/cheia" titulo="URA cheia"
           estado={cheia?.ligada ? { texto: `ligada desde ${horaCurta(cheia.desde)}`, tom: 'alerta' } : { texto: 'rodízio normal', tom: 'neutro' }}
           resumo="Quem atender no Ativo sobe para a URA, sem olhar meta ou venda."
@@ -482,7 +503,7 @@ export function Ura() {
  * [NOVO] Etapa 2 do mapa de risco, só sugestão: com os livres de agora, até quantos robôs ficou na meta
  * nos últimos 30 dias (aba Relatórios → mapa). Não muda os robôs: é para comparar com o automático.
  */
-function TetoSugerido({ livres, ligados }: { livres: number | null | undefined; ligados: number | null | undefined }) {
+function TetoSugerido({ livres, ligados, aplicado }: { livres: number | null | undefined; ligados: number | null | undefined; aplicado: boolean }) {
   const { data } = useRelatorioPeriodo(30);
   const { teto, ponto } = tetoSugerido(pontoSeguro(celulasDoMapa(data?.mapaRisco, null)), livres);
   const texto = !data?.mapaRisco ? '–' : teto == null ? '?' : teto === Infinity ? 'sem teto' : `até ${teto}`;
@@ -491,12 +512,12 @@ function TetoSugerido({ livres, ligados }: { livres: number | null | undefined; 
     ? 'Sem gente livre agora: o automático já desliga os robôs.'
     : teto == null
       ? `O mapa ainda não sabe o teto com ${livres >= 4 ? '4 ou mais livres' : `${livres} livre(s)`}: ${ponto?.parou ? `nem ${ponto.parou} robôs ficou na meta` : 'pouca amostra'} nos últimos 30 dias.`
-      : `Com ${livres >= 4 ? '4 ou mais livres' : `${livres} livre(s)`}, até onde ficou na meta (1 callback de fila a cada 200 leads) nos últimos 30 dias. Só sugestão: não muda os robôs.`;
+      : `Com ${livres >= 4 ? '4 ou mais livres' : `${livres} livre(s)`}, até onde ficou na meta (1 callback de fila a cada 200 leads) nos últimos 30 dias. ${aplicado ? 'Aplicado: o automático não passa dele.' : 'Só sugestão: não muda os robôs.'}`;
   return (
     <div title={dica}>
       <span className="rotulo block">Teto do mapa</span>
       <b className={clsx('text-2xl tabular-nums', acima ? 'text-amber-600 dark:text-amber-400' : teto == null ? 'text-slate-400' : '')}>{texto}</b>
-      <span className="block text-[11px] text-slate-400">só sugestão</span>
+      <span className="block text-[11px] text-slate-400">{aplicado ? 'aplicado' : 'só sugestão'}</span>
     </div>
   );
 }

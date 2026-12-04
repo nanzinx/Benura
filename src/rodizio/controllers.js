@@ -139,6 +139,32 @@ function criarRotasDoRodizio({
     return { status: 200, corpo: rodizio.definirPanico(false) };
   }
 
+  /** [NOVO] POST /ura/regra-do-fixo — elegíveis do dia na URA de vez; DELETE — volta a regra do ocioso. */
+  async function ligarRegraDoFixo() {
+    try {
+      return { status: 200, corpo: await rodizio.definirRegraDoFixo(true) };
+    } catch (e) {
+      return { status: 409, corpo: { erro: e.message } };
+    }
+  }
+
+  async function desligarRegraDoFixo() {
+    try {
+      return { status: 200, corpo: await rodizio.definirRegraDoFixo(false) };
+    } catch (e) {
+      return { status: 409, corpo: { erro: e.message } };
+    }
+  }
+
+  /** [NOVO] POST /robos/teto-do-mapa — o automático respeita o teto do mapa de risco; DELETE — só sugestão. */
+  async function ligarTetoDoMapa() {
+    return { status: 200, corpo: rodizio.definirTetoDoMapa(true) };
+  }
+
+  async function desligarTetoDoMapa() {
+    return { status: 200, corpo: rodizio.definirTetoDoMapa(false) };
+  }
+
   /** POST /ura/passiva — URA passiva hoje: com 1 fixo livre, os robôs seguem até ele atender. */
   async function ligarUraPassiva() {
     return { status: 200, corpo: rodizio.definirUraPassiva(true) };
@@ -317,6 +343,10 @@ function criarRotasDoRodizio({
     { metodo: 'POST', caminho: '/automacao/encerrar-robos', handler: encerrarRobos, protegida: true },
     { metodo: 'DELETE', caminho: '/panico', handler: desligarPanico, protegida: true },
     { metodo: 'POST', caminho: '/ura/passiva', handler: ligarUraPassiva, protegida: true },
+    { metodo: 'POST', caminho: '/ura/regra-do-fixo', handler: ligarRegraDoFixo, protegida: true },
+    { metodo: 'DELETE', caminho: '/ura/regra-do-fixo', handler: desligarRegraDoFixo, protegida: true },
+    { metodo: 'POST', caminho: '/robos/teto-do-mapa', handler: ligarTetoDoMapa, protegida: true },
+    { metodo: 'DELETE', caminho: '/robos/teto-do-mapa', handler: desligarTetoDoMapa, protegida: true },
     { metodo: 'DELETE', caminho: '/ura/passiva', handler: desligarUraPassiva, protegida: true },
     { metodo: 'PUT', caminho: '/ura/status', handler: definirStatusUra, protegida: true },
     { metodo: 'GET', caminho: '/metricas/hoje', handler: metricasHoje },
@@ -347,7 +377,7 @@ function criarRotasDoRodizio({
 }
 
 /** [NOVO] As rotas que são dos robôs (no de pessoas, repassadas ao benura-robos). */
-const DOS_ROBOS = new Set(['/panico', '/robos/manual', '/robos/modo', '/robos/grupo', '/robos/transferir-grupo', '/robos/automatico', '/robos/por-livre', '/risco/desligar', '/perfis/risco', '/alertas']);
+const DOS_ROBOS = new Set(['/panico', '/robos/teto-do-mapa', '/robos/manual', '/robos/modo', '/robos/grupo', '/robos/transferir-grupo', '/robos/automatico', '/robos/por-livre', '/risco/desligar', '/perfis/risco', '/alertas']);
 
 /**
  * [NOVO] tudo: todas. robos: só as dos robôs, o encerrar da automação e o /interno/ura. pessoas: todas,

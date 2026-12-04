@@ -156,6 +156,7 @@ const metodosDaSeparacao = {
     return {
       papel: this.papel,
       robos: r.robos,
+      tetoDoMapa: r.tetoDoMapa,
       panico: r.panico,
       ajusteRobos: r.ajusteRobos,
       ultimoLivreSaindo: r.ultimoLivreSaindo,

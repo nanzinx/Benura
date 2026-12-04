@@ -90,11 +90,11 @@ class RodizioService {
     client, transferencias, robos, repositorio, cfg, logger, diretorio = null, elegiveis = null, uraCheia = null, ajuste = null,
     panico = null, fixos = null, termometro = null, statusDaUra = null, estatisticas = null, retencao = null, travas = null,
     modoRobos = null, contasSupervisores = null, papel = 'tudo', ligacaoRobos = null, robosDeEmergencia = null,
-    grupoRobos = null,
+    grupoRobos = null, regraDoFixo = null, tetoDoMapa = null,
   }) {
     Object.assign(this, {
       client, transferencias, robos, repositorio, cfg, log: logger, diretorio, elegiveis, uraCheia, ajuste, panico, fixos,
-      termometro, statusDaUra, estatisticas, retencao, travas, modoRobos, contasSupervisores,
+      termometro, statusDaUra, estatisticas, retencao, travas, modoRobos, contasSupervisores, regraDoFixo, tetoDoMapa,
     });
     this.grupoRobos = grupoRobos || new GrupoRobos({ arquivo: cfg?.arquivoGrupoRobos ?? null, logger: this.log });
     this.gruposRobosDisponiveis = [];
@@ -223,6 +223,8 @@ class RodizioService {
     this.uraCheia?.carregar();
     this.ajuste?.carregar();
     this.panico?.carregar();
+    this.regraDoFixo?.carregar();
+    this.tetoDoMapa?.carregar();
     this.statusDaUra?.carregar();
     this.retencao?.carregar();
     this.travas?.carregar();
@@ -399,8 +401,8 @@ class RodizioService {
    * [NOVO] soma os elegíveis do dia (lista do roteador), que também ficam na URA de vez.
    */
   async atualizarPermanentes() {
-    const comElegiveis = Boolean(this.cfg.elegiveisPermanentesUra && this.elegiveis?.ramaisDoDia);
-    if (!this.fixos && !comElegiveis) return;
+    const comElegiveis = Boolean(this.regraDoFixoLigada() && this.elegiveis?.ramaisDoDia);
+    if (!this.fixos && !comElegiveis && !this.permanentes.size) return;
     let fixos = this.fixosUra ?? new Set();
     if (this.fixos) {
       try {
@@ -1068,6 +1070,22 @@ class RodizioService {
   }
 
   /** POST/DELETE /ura/passiva (página /ura antiga): o mesmo que o status manual CALMA / automático. */
+  /** [NOVO] "Regra do fixo" ligada? (botão do painel; sem escolha, ELEGIVEIS_PERMANENTES_URA) */
+  regraDoFixoLigada() {
+    return this.regraDoFixo ? this.regraDoFixo.ligado() : Boolean(this.cfg.elegiveisPermanentesUra);
+  }
+
+  /**
+   * [NOVO] POST/DELETE /ura/regra-do-fixo: liga (elegíveis do dia na URA de vez) ou desliga (regra do
+   * ocioso; os fixos de verdade continuam). Vale na hora e até alguém trocar.
+   */
+  async definirRegraDoFixo(ligado) {
+    if (!this.regraDoFixo) throw new Error('Regra do fixo indisponível neste serviço.');
+    const mudou = this.regraDoFixo.definir(Boolean(ligado));
+    await this.atualizarPermanentes();
+    return { ...this.regraDoFixo.resumo(), mudou, elegiveisNaUraDeVez: this.elegiveisPermanentes.size };
+  }
+
   definirUraPassiva(ligado) {
     const r = this.definirStatusUra(ligado ? { status: 'calma', modo: 'manual' } : { modo: 'automatico' }, 'página /ura');
     return { ...this.uraPassivaResumo(), mudou: r.mudou };
@@ -1342,6 +1360,8 @@ class RodizioService {
       uraLogadosEmOutroGrupo: [...this.logadosEmOutroGrupo.values()],
       elegiveisUra: this.elegiveis ? this.elegiveis.resumo() : { disponivel: false, total: null, desligado: true },
       fixosPermanentes: [...this.permanentes],
+      // [NOVO] botão "Regra do fixo" (elegíveis do dia na URA de vez)
+      regraDoFixo: this.regraDoFixo ? { ...this.regraDoFixo.resumo(), elegiveisNaUraDeVez: this.elegiveisPermanentes?.size ?? 0 } : null,
       uraAgora: this.uraAgora(),
       // [NOVO] quem está no Ativo agora (o painel oferece "Trazer para a URA")
       noAtivo: this.noAtivoAgora(),
@@ -1371,6 +1391,10 @@ class RodizioService {
       // [NOVO] limites das pausas (src/config/pausas.js), para o painel marcar a pausa excedida
       pausasLimitesMin: LIMITES_PAUSA,
       relatorio: this.estatisticas ? this.estatisticas.resumo() : null,
+      // [NOVO] botão "Teto do mapa": ligado, e o teto que vale com os livres de agora (null = sem teto)
+      tetoDoMapa: this.tetoDoMapa ? {
+        ...this.tetoDoMapa.resumo(), tetos: this.tetosDoMapaAgora(), agora: this.tetoDoMapaPara(this.ultimosLivres ?? 0),
+      } : null,
       ajusteRobos: this.ajuste ? this.ajuste.resumo() : null,
       dryRun: Boolean(this.cfg.dryRun),
       desligandoAutomacao: this.desligandoAutomacao,

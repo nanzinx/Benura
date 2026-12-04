@@ -175,6 +175,10 @@ export interface SaudeRodizio {
     calculo?: CalculoRobos | null;
   };
   uraCheia?: { ligada: boolean; desde: string | null; semSaida?: boolean; semSaidaDesde?: string | null };
+  /** [NOVO] botão "Regra do fixo": elegíveis do dia na URA de vez (desligado = regra do ocioso) */
+  regraDoFixo?: (Interruptor & { elegiveisNaUraDeVez: number }) | null;
+  /** [NOVO] botão "Teto do mapa": o automático não liga mais robôs que o teto do mapa de risco */
+  tetoDoMapa?: (Interruptor & { tetos: Record<string, number | null> | null; agora: number | null }) | null;
   /** [NOVO] URA calma com URA cheia: de min a max livres; faltando, sobem os mais antigos do Ativo */
   uraCheiaLivres?: { ativa: boolean; min: number | null; max: number | null; contados: number; esperandoAtender: string[] };
   panico?: Interruptor & {

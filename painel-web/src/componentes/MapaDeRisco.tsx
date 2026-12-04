@@ -1,6 +1,6 @@
 /**
  * [NOVO] Mapa de risco dos robôs (relatório de 7 e 30 dias): livres × robôs ligados → quanto custou
- * em callback de fila. A meta é 1 em 200 (0,5%). O automático ainda não usa: o teto sai só como sugestão.
+ * em callback de fila. A meta é 1 em 200 (0,5%). Com o botão "Teto do mapa" ligado, o automático respeita o teto.
  * [NOVO] Colunas de 20 em 20 robôs e o porquê dos callbacks de fila (o raio-x de cada um).
  * Limpo de propósito: no topo um número só, na grade só a cor e o %, e o detalhe aparece ao tocar.
  */
@@ -116,7 +116,7 @@ export function MapaDeRisco({ mapa, transbordos, motivos }: { mapa: Mapa | undef
       {comoLer && (
         <div className="animate-entrar grid gap-1.5 text-sm text-slate-600 dark:text-slate-300">
           <p>Cada quadrinho é um momento da URA: quanta gente estava livre (linha) e quantos robôs estavam ligados (coluna) quando o cliente entrou. O % é quantas dessas ligações viraram callback de fila. A meta é 1 a cada 200 (0,5%).</p>
-          <p>Ainda não muda os robôs: o <b>teto sugerido</b> (embaixo da grade e na aba URA e robôs) mostra o máximo que ficou no verde, só como sugestão, para comparar com o que o automático liga.</p>
+          <p>O <b>teto sugerido</b> (embaixo da grade e na aba URA e robôs) mostra o máximo que ficou no verde. Com o botão <b>Teto do mapa</b> ligado (aba URA e robôs), o automático não passa dele; desligado, é só sugestão.</p>
           <p><b>Por que os de fila</b>: o raio-x de cada callback diz o que faltou. <b>Derivações juntas</b>: o livre atendeu outra ligação (faltou gente, não robô). <b>URA sem livre</b>: o livre saiu, pausou ou caiu. <b>Carência</b>: só havia livre com a telefonia recém-trocada.</p>
           <p>Callback <b>de fila</b>: não havia ninguém livre quando o cliente entrou. Só esses entram no %. <b>Invisível</b>: tinha gente livre e a ligação não chegou (telefonia ou Argus). <b>Fora do mapa</b>: de antes de o mapa começar a anotar ou logo depois de um reinício.</p>
         </div>

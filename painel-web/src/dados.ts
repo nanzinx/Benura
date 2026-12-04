@@ -98,6 +98,8 @@ const DESCRICAO: Record<ComandoUra, [string, string]> = {
   'ura/cheia': ['URA cheia: os operadores do Ativo vão para a URA em até 5 s.', 'Rodízio de volta ao normal.'],
   'ura/cheia/sem-saida': ['Rodízio de saída desligado: quem está na URA não volta ao Ativo.', 'Rodízio de saída de volta: a regra do ocioso vale de novo.'],
   'risco/desligar': ['Os robôs desligam quando um cliente de risco estiver em ligação.', 'Cliente de risco: só avisa.'],
+  'ura/regra-do-fixo': ['Regra do fixo ligada: os elegíveis do dia ficam na URA de vez.', 'Regra do ocioso de volta: os elegíveis livres demais voltam ao Ativo (os fixos ficam).'],
+  'robos/teto-do-mapa': ['Teto do mapa ligado: o automático não passa dele.', 'Teto do mapa desligado: volta a ser só sugestão.'],
 };
 
 /** Liga ou desliga um interruptor da URA e já relê a visão. */

@@ -88,3 +88,33 @@ test('ElegiveisUra.ramaisDoDia: a lista do dia, ou vazio sem ela', () => {
   copia.add('999');
   assert.deepEqual([...e.ramaisDoDia()], ['200'], 'devolve uma cópia');
 });
+
+test('[NOVO] botão "Regra do fixo": desligado (padrão) só os fixos; ligado, os elegíveis do dia também; desligar devolve à regra do ocioso', async () => {
+  const { Interruptor } = require('../../src/rodizio/interruptor');
+  const { svc } = servico({ ligado: false });
+  svc.regraDoFixo = new Interruptor({ nome: 'Regra do fixo', arquivo: null, padrao: false, logger: loggerNulo });
+  await svc.atualizarPermanentes();
+  assert.deepEqual([...svc.permanentes], ['100']);
+
+  const ligou = await svc.definirRegraDoFixo(true);
+  assert.equal(ligou.ligado, true);
+  assert.equal(ligou.elegiveisNaUraDeVez, 1);
+  assert.deepEqual([...svc.permanentes].sort(), ['100', '200']);
+
+  await svc.definirRegraDoFixo(false);
+  assert.deepEqual([...svc.permanentes], ['100']);
+  assert.equal(svc.motivoPermanente('200'), null);
+});
+
+test('[NOVO] teto do mapa: só com o botão ligado, pelos livres (4 ou mais = 4+), e só número positivo', () => {
+  const { Interruptor } = require('../../src/rodizio/interruptor');
+  const svc = Object.create(RodizioService.prototype);
+  Object.assign(svc, { papel: 'robos', retrato: { tetosDoMapa: { 1: 20, 2: 40, 3: null, '4+': 60 } }, log: loggerNulo });
+  svc.tetoDoMapa = new Interruptor({ nome: 'Teto do mapa', arquivo: null, padrao: false, logger: loggerNulo });
+  assert.equal(svc.tetoDoMapaPara(1), null, 'desligado');
+  svc.tetoDoMapa.definir(true);
+  svc.avaliarRobos = async () => {};
+  assert.deepEqual([1, 2, 3, 4, 7, 0].map((l) => svc.tetoDoMapaPara(l)), [20, 40, null, 60, 60, null]);
+  assert.equal(svc.definirTetoDoMapa(false).ligado, false);
+  assert.equal(svc.tetoDoMapaPara(1), null);
+});

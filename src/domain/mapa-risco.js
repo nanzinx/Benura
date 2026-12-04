@@ -134,6 +134,44 @@ function celulas(mapa, { status = null } = {}) {
   return grade;
 }
 
+/** [NOVO] As faixas largas do painel (de 20 em 20): o mapa anota de 10 em 10. */
+const FAIXAS_LARGAS = Object.freeze(['1-20', '21-40', '41+']);
+const LARGA = Object.freeze({ '1-10': '1-20', '11-20': '1-20', '21-30': '21-40', '31-40': '21-40', '41+': '41+' });
+/** A meta do mapa: 1 callback de fila a cada 200 leads. */
+const META_FILA = 0.005;
+
+/**
+ * [NOVO] O "teto do mapa" (o mesmo "até onde ficou na meta" do painel, painel-web/src/mapa-risco.ts):
+ * para cada tanto de livres (1, 2, 3, 4+), anda das faixas largas de robôs menores para as maiores,
+ * pula as com pouca amostra e para na primeira fora da meta. O teto é o fim da última faixa na meta.
+ * null = sem teto (a faixa 41+ ficou na meta) ou o mapa ainda não sabe (sem amostra, ou nem a menor na meta).
+ * @returns {Record<'1'|'2'|'3'|'4+', number|null>}
+ */
+function tetosDoMapa(mapa) {
+  const tetos = {};
+  for (const livres of FAIXAS_LIVRES.filter((l) => l !== '0')) {
+    const soma = Object.fromEntries(FAIXAS_LARGAS.map((f) => [f, { leads: 0, fila: 0 }]));
+    for (const [k, v] of Object.entries(mapa ?? {})) {
+      const [l, r, s] = k.split('|');
+      const larga = LARGA[r];
+      if (l !== livres || !larga || !STATUS.includes(s)) continue;
+      soma[larga].leads += v.leads ?? 0;
+      soma[larga].fila += v.fila ?? 0;
+    }
+    let ate = null;
+    for (const f of FAIXAS_LARGAS) {
+      const total = soma[f].leads + soma[f].fila;
+      if (total < AMOSTRA_MINIMA) continue;
+      if (soma[f].fila / total > META_FILA) break;
+      ate = f;
+    }
+    // 41+ na meta: sem teto; nenhuma faixa na meta (antes de sair dela): o mapa ainda não sabe
+    tetos[livres] = ate && ate !== '41+' ? Number(ate.split('-')[1]) : null;
+  }
+  return tetos;
+}
+
 module.exports = {
+  tetosDoMapa,
   faixaDeLivres, faixaDeRobos, chave, anotar, somarMapas, celulas, trocarMotivo, somarMotivos, FAIXAS_LIVRES, FAIXAS_ROBOS, STATUS, AMOSTRA_MINIMA, MOTIVOS_FILA,
 };

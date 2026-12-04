@@ -386,6 +386,13 @@ class RoteamentoService {
    */
   async aplicarGatilho(ramal, vendaHoje, { nome, equipe, origem }) {
     const registro = this.estado.vendedores[ramal] ?? this.registrarNovoVendedor(ramal, { nome, equipe });
+    // [NOVO] Fixo que passa da meta: entra em "Bateram a meta hoje" no painel, sem mover ninguém (já é da
+    // URA; se a supervisão o segurou no Ativo, continua lá).
+    if (registro.fixo && !registro.promovidoNoDia && vendaHoje > this.regras.metaDiaria) {
+      this.log.info(`${registro.nome} (ramal ${ramal}, fixo) passou da meta hoje: ${formatarReais(vendaHoje)} [${origem}]. Entra na venda do dia, sem mover.`);
+      Object.assign(registro, { promovidoNoDia: true, promovidoEm: new Date().toISOString(), vendaQueDisparou: vendaHoje, fonteDaVenda: origem });
+      return true;
+    }
     if (!deveSubirParaUra(registro.fila, vendaHoje, this.regras.metaDiaria)) return false;
 
     this.log.info(`Gatilho: ${registro.nome} (ramal ${ramal}) passou da meta hoje: ${formatarReais(vendaHoje)} [${origem}]. Ativo → URA.`);

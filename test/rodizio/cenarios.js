@@ -435,7 +435,7 @@ const CENARIOS = {
     await aguardar(() => r.transferencias().includes('201→2'), { descricao: '201 atendeu no Ativo → URA' });
   },
 
-  async 'URA: elegível do dia (meta, posto pelo roteador) fica na URA de vez, mesmo ocioso'(r) {
+  async 'URA: elegível do dia (meta, posto pelo roteador) com a regra do fixo fica na URA de vez, mesmo ocioso'(r) {
     await esperar(9000); // TEMPO_MIN é 6 s
     if (r.transferencias().some((t) => t.startsWith('201→'))) throw new Error(`o elegível do dia saiu da URA: ${r.transferencias()}`);
     if (!r.saida.join('').includes('elegível(is) do dia')) throw new Error('não registrou os elegíveis permanentes');
@@ -443,7 +443,7 @@ const CENARIOS = {
     if (!health.fixosPermanentes.includes('201')) throw new Error(`health: ${JSON.stringify(health.fixosPermanentes)}`);
   },
 
-  async 'Ativo: elegível do dia livre sobe na hora, sem precisar atender; quem não é elegível fica'(r) {
+  async 'Ativo: com a regra do fixo, elegível do dia livre sobe na hora, sem precisar atender; quem não é elegível fica'(r) {
     await aguardar(() => r.transferencias().includes('101→2'), { timeoutMs: 12_000, descricao: '101 (elegível) livre no Ativo → URA' });
     await esperar(2000);
     if (r.transferencias().some((t) => t.startsWith('100→'))) throw new Error(`subiu quem não é elegível: ${r.transferencias()}`);
@@ -1189,12 +1189,12 @@ const VARIACOES = {
   'URA: fixo de OPERADORES_FIXOS_URA/EQUIPES_FIXAS_URA fica na URA de vez, mesmo ocioso': {
     ...URA_COM_201_NAO_MOVIDO, env: { OPERADORES_FIXOS_URA: '201' },
   },
-  'URA: elegível do dia (meta, posto pelo roteador) fica na URA de vez, mesmo ocioso': {
-    ...URA_COM_201_NAO_MOVIDO, env: { RODIZIO_SO_ELEGIVEIS: '1' },
+  'URA: elegível do dia (meta, posto pelo roteador) com a regra do fixo fica na URA de vez, mesmo ocioso': {
+    ...URA_COM_201_NAO_MOVIDO, env: { RODIZIO_SO_ELEGIVEIS: '1', ELEGIVEIS_PERMANENTES_URA: 'true' },
     preparar: ({ pasta }) => escreverVendas(pasta, { 100: 'ATIVO', 201: 'URA' }),
   },
-  'Ativo: elegível do dia livre sobe na hora, sem precisar atender; quem não é elegível fica': {
-    env: { RODIZIO_SO_ELEGIVEIS: '1' },
+  'Ativo: com a regra do fixo, elegível do dia livre sobe na hora, sem precisar atender; quem não é elegível fica': {
+    env: { RODIZIO_SO_ELEGIVEIS: '1', ELEGIVEIS_PERMANENTES_URA: 'true' },
     preparar: ({ pasta }) => escreverVendas(pasta, { 100: 'ATIVO', 101: 'URA' }),
   },
   'Ativo: sem a lista do dia do roteador, só os fixos sobem (e avisa)': { env: { RODIZIO_SO_ELEGIVEIS: '1', OPERADORES_FIXOS_URA: '101' } },
