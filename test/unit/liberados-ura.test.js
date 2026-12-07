@@ -91,11 +91,11 @@ test('liberados: fixo sem venda entra com R$ 0; o primeiro nome casa sem acento 
   assert.equal(ze.valor, 0);
 });
 
-test('liberados: o dia anterior com operação (segunda pega o sábado; domingo nunca)', () => {
+test('liberados: o dia anterior com operação (padrão: segunda pega a sexta; com sábado configurado, o sábado)', () => {
   assert.equal(diaAnteriorComOperacao('2026-11-18'), '2026-11-17'); // quarta → terça
-  assert.equal(diaAnteriorComOperacao('2026-11-23'), '2026-11-21'); // segunda → sábado
-  assert.equal(diaAnteriorComOperacao('2026-11-23', '1,2,3,4,5'), '2026-11-20'); // sem sábado → sexta
-  assert.deepEqual(lerDiasOperacao(''), [1, 2, 3, 4, 5, 6]);
+  assert.equal(diaAnteriorComOperacao('2026-11-23'), '2026-11-20'); // [NOVO] padrão sem sábado: segunda → sexta
+  assert.equal(diaAnteriorComOperacao('2026-11-23', '1,2,3,4,5,6'), '2026-11-21'); // com sábado → sábado
+  assert.deepEqual(lerDiasOperacao(''), [1, 2, 3, 4, 5]);
 });
 
 // ---- adaptador (Carrossel + foto do dia) e o serviço do painel ----

@@ -202,7 +202,7 @@ function Ferramentas({ r, aoEscolher }: { r: ResumoLiberados; aoEscolher: (dia: 
       </div>
       <div className="mt-2">
         <ComoFunciona>
-          <p>Sai sozinho às {r.config.horario} ({diasDeOperacao(r.config.diasOperacao)}). O dia anterior é o último dia com operação (na segunda, o sábado).</p>
+          <p>Sai sozinho às {r.config.horario} ({diasDeOperacao(r.config.diasOperacao)}). O dia anterior é o último dia com operação (na segunda, a sexta).</p>
           <p>Meta {reaisInteiros(r.config.meta)} · fixos: {r.config.fixos}. As vendas são as do Carrossel, as mesmas do roteador.</p>
         </ComoFunciona>
       </div>

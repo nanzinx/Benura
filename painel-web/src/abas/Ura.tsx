@@ -506,18 +506,23 @@ export function Ura() {
 function TetoSugerido({ livres, ligados, aplicado }: { livres: number | null | undefined; ligados: number | null | undefined; aplicado: boolean }) {
   const { data } = useRelatorioPeriodo(30);
   const { teto, ponto } = tetoSugerido(pontoSeguro(celulasDoMapa(data?.mapaRisco, null)), livres);
-  const texto = !data?.mapaRisco ? '–' : teto == null ? '?' : teto === Infinity ? 'sem teto' : `até ${teto}`;
+  const semLivre = livres == null || livres < 1;
+  const texto = !data?.mapaRisco || semLivre ? '–' : teto == null ? '?' : teto === Infinity ? 'sem teto' : `até ${teto}`;
   const acima = teto != null && teto !== Infinity && ligados != null && ligados > teto;
-  const dica = livres == null || livres < 1
+  // [NOVO] a linha de baixo diz por que não há número: sem livre, pouca amostra ou fora da meta desde a menor faixa
+  const legenda = !data?.mapaRisco ? 'carregando' : semLivre ? 'sem livre agora'
+    : teto == null ? (ponto?.parou ? `fora da meta já em ${ponto.parou}` : 'pouca amostra')
+      : teto === Infinity ? 'nada a cortar' : aplicado ? 'aplicado' : 'só sugestão';
+  const dica = semLivre
     ? 'Sem gente livre agora: o automático já desliga os robôs.'
     : teto == null
-      ? `O mapa ainda não sabe o teto com ${livres >= 4 ? '4 ou mais livres' : `${livres} livre(s)`}: ${ponto?.parou ? `nem ${ponto.parou} robôs ficou na meta` : 'pouca amostra'} nos últimos 30 dias.`
+      ? `O mapa ainda não sabe o teto com ${livres >= 4 ? '4 ou mais livres' : `${livres} livre(s)`}: ${ponto?.parou ? `nem ${ponto.parou} robôs ficou na meta` : 'pouca amostra'} nos últimos 30 dias. Sem teto, vale a conta de sempre.`
       : `Com ${livres >= 4 ? '4 ou mais livres' : `${livres} livre(s)`}, até onde ficou na meta (1 callback de fila a cada 200 leads) nos últimos 30 dias. ${aplicado ? 'Aplicado: o automático não passa dele.' : 'Só sugestão: não muda os robôs.'}`;
   return (
     <div title={dica}>
       <span className="rotulo block">Teto do mapa</span>
       <b className={clsx('text-2xl tabular-nums', acima ? 'text-amber-600 dark:text-amber-400' : teto == null ? 'text-slate-400' : '')}>{texto}</b>
-      <span className="block text-[11px] text-slate-400">{aplicado ? 'aplicado' : 'só sugestão'}</span>
+      <span className="block text-[11px] text-slate-400">{legenda}</span>
     </div>
   );
 }
