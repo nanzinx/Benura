@@ -407,7 +407,7 @@ function carregarConfig(overrides = {}) {
     fixos: env('LIBERADOS_URA_FIXOS', 'Stephanny, Jamily, Renato, Eduardo (CLT)'),
     horario: env('LIBERADOS_URA_HORARIO', '08:30'),
     // Dias com operação (0 = domingo … 6 = sábado): o "dia anterior" é o último deles; e é neles que gera.
-    diasOperacao: env('LIBERADOS_URA_DIAS_OPERACAO', '1,2,3,4,5,6'),
+    diasOperacao: env('LIBERADOS_URA_DIAS_OPERACAO', '1,2,3,4,5'),
     // Grupo do BenHub (desligado sem endereço): mesmo assim, só envia depois do clique e da confirmação no painel.
     webhook: { url: env('LIBERADOS_URA_WEBHOOK_URL', ''), token: env('LIBERADOS_URA_WEBHOOK_TOKEN', '') },
     arquivo: env('LIBERADOS_URA_FILE', path.join(DADOS, 'state-liberados-ura.json')),

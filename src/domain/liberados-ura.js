@@ -4,13 +4,13 @@
  *
  *  - Entra quem vendeu pelo menos a meta (padrão R$ 50.000) no dia anterior com operação.
  *  - Os fixos entram sempre; o fixo é casado pelo primeiro nome (sem acento, sem maiúscula).
- *  - "Dia anterior" = o último dia com operação antes do dia da URA (padrão: segunda a sábado;
- *    na segunda conta o sábado, domingo não conta).
+ *  - "Dia anterior" = o último dia com operação antes do dia da URA (padrão: segunda a sexta;
+ *    [NOVO] na segunda conta a sexta: sábado e domingo não contam).
  *  - O texto segue exatamente o modelo combinado com a supervisão.
  */
 
 const QUASE_PCT = 80;
-const DIAS_OPERACAO_PADRAO = Object.freeze([1, 2, 3, 4, 5, 6]);
+const DIAS_OPERACAO_PADRAO = Object.freeze([1, 2, 3, 4, 5]);
 
 const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const normalizar = (s) => semAcento(s).toLowerCase().replace(/\s+/g, ' ').trim();
@@ -24,7 +24,7 @@ function lerFixos(texto) {
   });
 }
 
-/** "1,2,3" ou [1,2,3] → dias da semana (0 = domingo … 6 = sábado). Vazio → segunda a sábado. */
+/** "1,2,3" ou [1,2,3] → dias da semana (0 = domingo … 6 = sábado). Vazio → segunda a sexta. */
 function lerDiasOperacao(valor) {
   const lista = (Array.isArray(valor) ? valor : String(valor ?? '').split(','))
     .map((d) => String(d).trim()).filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
