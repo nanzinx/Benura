@@ -118,3 +118,31 @@ test('[NOVO] teto do mapa: só com o botão ligado, pelos livres (4 ou mais = 4+
   assert.equal(svc.definirTetoDoMapa(false).ligado, false);
   assert.equal(svc.tetoDoMapaPara(1), null);
 });
+
+test('[NOVO] subida dos robôs: o último livre atende no meio, para de ligar e reavalia', async () => {
+  const { Classe: C } = require('../../src/domain/rodizio');
+  const svc = Object.create(RodizioService.prototype);
+  const agora = Date.now();
+  Object.assign(svc, {
+    papel: 'robos', log: loggerNulo, ramaisRobos: ['900', '901', '902', '903'], ramaisUra: new Set(['200']),
+    statusUra: new Map([['200', { classe: C.LIVRE, ts: agora, livreDesde: agora - 60_000 }]]),
+    permanentes: new Set(), retrato: { statusUra: 'normal' },
+    cfg: { robosCalculo: 'fixo', robosPorLivre: 4, reativarRobos: true, minRobosDesligadosMs: 0, intervaloSubidaMs: 0, pollUraMs: 5000 },
+  });
+  const ligados = [];
+  svc.robos = {
+    situacao: () => ({ ligados: 0, total: 4, ultimaReducao: 0, ultimoAumento: 0 }),
+    async aumentar(ramais, alvo, motivo, { continuar }) {
+      for (const r of ramais.slice(0, alvo)) {
+        if (!continuar()) return true;
+        ligados.push(r);
+        if (ligados.length === 2) svc.statusUra.set('200', { classe: C.ATENDIMENTO, ts: Date.now() }); // atendeu
+      }
+      return false;
+    },
+  };
+  svc.registrarMudancaDeLivres = () => {};
+  await svc.aplicarDecisaoDosRobos();
+  assert.deepEqual(ligados, ['900', '901'], 'parou no 3º');
+  assert.equal(svc.reavaliarRobos, true, 'pede outra rodada (que desliga)');
+});
