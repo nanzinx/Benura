@@ -71,3 +71,21 @@ test('robôs por livre no automático: o status da URA pesa (calma mais, agressi
   svc.statusAtualDaUra = () => 'agressiva';
   assert.equal(svc.porLivreComStatus(), 1, 'nunca menos de 1');
 });
+
+test('[NOVO] aumentar para no meio quando continuar() diz que não (o último livre atendeu): conta os já ligados', async () => {
+  const { robos, chamadas } = montar();
+  await robos.sincronizar(Object.keys(NOMES));
+  robos.ligados = new Set();
+  let livres = 1;
+  const parou = await robos.aumentar(Object.keys(NOMES), 7, 'teste', {
+    deUmaVez: true,
+    continuar: () => {
+      if (chamadas.length === 3) livres = 0; // atendeu enquanto ligava o 3º
+      return livres > 0;
+    },
+  });
+  assert.equal(parou, true);
+  assert.deepEqual(chamadas, ['liga 900', 'liga 901', 'liga 902']);
+  assert.equal(robos.ligados.size, 3, 'os 3 já ligados ficam contados (o próximo ciclo desliga)');
+  assert.equal(await robos.aumentar(Object.keys(NOMES), 7, 'teste', { deUmaVez: true, continuar: () => true }), false, 'sem parar: false');
+});

@@ -221,23 +221,34 @@ class ControleRobos {
    * Liga os robôs que faltam para o alvo, no máximo `degrauSubida` por vez: todos
    * discando no mesmo segundo trazem derivações juntas e o excedente vira callback.
    * [NOVO] `deUmaVez` (URA calma, gente parada esperando): todos os que faltam, sem degrau.
+   * [NOVO] `continuar()`: perguntado antes de cada robô; false (o alvo caiu) para de ligar.
+   * @returns {Promise<boolean>} true se parou no meio
    */
-  async aumentar(ramais, alvo, motivo, { deUmaVez = false } = {}) {
+  async aumentar(ramais, alvo, motivo, { deUmaVez = false, continuar = null } = {}) {
     this.alvo = alvo;
     const ligados = this.ligados || new Set();
     const faltam = alvo - ligados.size;
     const degrau = !deUmaVez && this.cfg.degrauSubida > 0 ? Math.min(faltam, this.cfg.degrauSubida) : faltam;
     // Os próximos da ordem crescente que ainda não estão ligados, um após o outro (como à mão).
     const candidatos = this.emOrdem(ramais).filter((r) => !ligados.has(r)).slice(0, degrau);
-    if (!candidatos.length) return;
+    if (!candidatos.length) return false;
     this.ultimoAumento = Date.now();
 
     const ok = [];
-    for (const r of candidatos) if (await this.logar(r)) ok.push(r);
+    let parou = false;
+    for (const r of candidatos) {
+      if (continuar && !continuar()) {
+        parou = true;
+        break;
+      }
+      if (await this.logar(r)) ok.push(r);
+      this.ligados = new Set([...ligados, ...ok]); // [NOVO] já conta os ligados, se a subida parar no meio
+    }
     this.ligados = new Set([...ligados, ...ok]);
     const resto = alvo - this.ligados.size;
     this.log.info(`ROBÔS AUMENTADOS para ${alvo} (${motivo}): +${ok.length}/${candidatos.length} | ligados agora: ${this.ligados.size}`
-      + `${resto > 0 ? ` | faltam ${resto} (próximo degrau)` : ''}`);
+      + `${parou ? ' | PAROU NO MEIO: a URA mudou (reavaliando)' : resto > 0 ? ` | faltam ${resto} (próximo degrau)` : ''}`);
+    return parou;
   }
 
   /** @returns {Promise<boolean>} true se o robô ficou logado */

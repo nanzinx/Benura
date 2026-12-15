@@ -108,30 +108,49 @@ const metodosDosRobos = {
       status: this.statusUra,
       agora,
       robos: { ...this.robos.situacao(this.ramaisRobos.length), excessoDesde: this.excessoDesde },
-      cfg: {
-        reativar: this.cfg.reativarRobos,
-        minDesligadoMs: this.cfg.minRobosDesligadosMs,
-        reduzirAposMs: this.cfg.reduzirAposMs,
-        intervaloSubidaMs: this.cfg.intervaloSubidaMs,
-        porLivre: this.porLivreComStatus(agora),
-        maximo: this.cfg.robosMaximo,
-        maxComUmLivre: this.maxComUmLivreAgora(agora),
-        todosComLivres: this.todosComLivresAgora(agora),
-        comUmLivre: this.comUmLivreAgora(agora),
-        tetoPorLivres: (livres) => this.tetoDoMapaPara(livres, agora),
-        tetoOciosoMs: this.cfg.robosTetoOciosoMs ?? 2 * 60_000,
-        fixos: this.permanentes,
-        statusDaUra: this.statusAtualDaUra(),
-        // Com poll lento, o status "envelhece" entre ciclos: não pode virar "sem visibilidade".
-        validadeStatusMs: Math.max(VALIDADE_STATUS_MS, this.cfg.pollUraMs * 2 + 1000),
-      },
+      cfg: this.cfgDaDecisao(agora),
     });
     this.registrarMudancaDeLivres(livres, alvo);
     this.ultimosLivres = livres;
     // Desde quando há robôs demais com gente livre (a redução parcial espera isso se confirmar).
     this.excessoDesde = excesso && acao !== AcaoRobos.DESLIGAR ? (this.excessoDesde ?? agora) : null;
     if (acao === AcaoRobos.DESLIGAR) await this.robos.reduzir(this.ramaisRobos, alvo, motivo);
-    if (acao === AcaoRobos.RELIGAR) await this.robos.aumentar(this.ramaisRobos, alvo, motivo, { deUmaVez: Boolean(deUmaVez) });
+    if (acao === AcaoRobos.RELIGAR) {
+      // [NOVO] Ligar dezenas de robôs leva segundos (um a um na Argus, às vezes com timeout). Se no meio
+      // o alvo cair (o último livre atendeu), para de ligar e reavalia na hora, em vez de terminar e só
+      // depois desligar (15/12: 26 s ligando robôs com a URA sem livre, 2 callbacks).
+      const interrompido = await this.robos.aumentar(this.ramaisRobos, alvo, motivo, {
+        deUmaVez: Boolean(deUmaVez), continuar: () => this.alvoAgora() >= alvo,
+      });
+      if (interrompido) this.reavaliarRobos = true;
+    }
+  },
+
+  /** [NOVO] O alvo de robôs com a URA de agora (o status muda pelo webhook e pelo retrato enquanto liga). */
+  alvoAgora(agora = Date.now()) {
+    if (this.desligandoAutomacao || this.robosDesligadosPeloPainel() || this.emModoPanico() || this.ultimoLivreSaindo()) return 0;
+    return alvoDeRobos({ ramaisUra: [...this.ramaisUra], status: this.statusUra, agora, total: this.ramaisRobos.length, cfg: this.cfgDaDecisao(agora) }).alvo;
+  },
+
+  /** A configuração da decisão dos robôs agora. */
+  cfgDaDecisao(agora) {
+    return {
+      reativar: this.cfg.reativarRobos,
+      minDesligadoMs: this.cfg.minRobosDesligadosMs,
+      reduzirAposMs: this.cfg.reduzirAposMs,
+      intervaloSubidaMs: this.cfg.intervaloSubidaMs,
+      porLivre: this.porLivreComStatus(agora),
+      maximo: this.cfg.robosMaximo,
+      maxComUmLivre: this.maxComUmLivreAgora(agora),
+      todosComLivres: this.todosComLivresAgora(agora),
+      comUmLivre: this.comUmLivreAgora(agora),
+      tetoPorLivres: (livres) => this.tetoDoMapaPara(livres, agora),
+      tetoOciosoMs: this.cfg.robosTetoOciosoMs ?? 2 * 60_000,
+      fixos: this.permanentes,
+      statusDaUra: this.statusAtualDaUra(),
+      // Com poll lento, o status "envelhece" entre ciclos: não pode virar "sem visibilidade".
+      validadeStatusMs: Math.max(VALIDADE_STATUS_MS, this.cfg.pollUraMs * 2 + 1000),
+    };
   },
 
   /** ROBOS_MODO=panico: a supervisão liga os robôs; o BenURA só os desliga no pânico. */
