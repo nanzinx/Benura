@@ -590,3 +590,19 @@ test('[NOVO] alvoDeRobos: o teto do mapa corta o alvo pelos livres de agora; sem
   // calma com todos: também respeita o teto
   assert.equal(alvoDeRobos({ ...base, cfg: { ...cfg, todosComLivres: 2, tetoPorLivres: () => 20 } }).alvo, 20);
 });
+
+test('[NOVO] alvoDeRobos: 2 ou mais FIXOS livres parados há tetoOciosoMs suspendem o teto do mapa; os outros não contam', () => {
+  const agora = 10 * 60_000;
+  const livres = (desdes) => new Map(desdes.map((d, i) => [`20${i}`, { classe: Classe.LIVRE, ts: agora, livreDesde: d }]));
+  const cfg = { porLivre: 30, todosComLivres: 2, tetoPorLivres: () => 20, tetoOciosoMs: 2 * 60_000, fixos: new Set(['200', '201']) };
+  const alvo = (desdes, extra = {}) => alvoDeRobos({ ramaisUra: desdes.map((_, i) => `20${i}`), status: livres(desdes), agora, total: 58, cfg: { ...cfg, ...extra } });
+  const antigo = agora - 5 * 60_000;
+  assert.equal(alvo([agora - 3 * 60_000, antigo]).alvo, 58, 'os dois fixos livres há 3 min ou mais: todos os robôs');
+  assert.match(alvo([agora - 3 * 60_000, antigo]).motivo, /suspenso: 2 fixos/);
+  assert.equal(alvo([agora - 30_000, antigo]).alvo, 20, 'um fixo acabou de atender: vale o teto');
+  assert.equal(alvo([antigo, antigo], { fixos: new Set(['200']) }).alvo, 20, '1 fixo + 1 que não é fixo: vale o teto');
+  assert.equal(alvo([antigo, antigo], { fixos: new Set() }).alvo, 20, 'nenhum fixo: vale o teto');
+  assert.equal(alvo([antigo, antigo, agora - 10_000]).alvo, 58, 'um não fixo livre recente não atrapalha: só os fixos contam');
+  assert.equal(alvo([null, antigo]).alvo, 20, 'sem a hora de algum fixo: vale o teto');
+  assert.equal(alvo([antigo, antigo], { tetoOciosoMs: 0 }).alvo, 20, '0 = o teto vale sempre');
+});

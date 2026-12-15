@@ -125,6 +125,39 @@ export function motivosDe(motivos: MotivosDoMapa | undefined, status: StatusDoMa
   return soma;
 }
 
+/** [NOVO] O teto usa as faixas finas (de 10 em 10, como o servidor anota), não as largas da grade. */
+export const FAIXAS_DO_TETO = ['1-10', '11-20', '21-30', '31-40', '41+'] as const;
+/** [NOVO] Callbacks de fila que menos robôs não evitariam (o livre saiu/pausou, ou a telefonia recém-trocada): fora do teto. */
+export const FORA_DO_TETO: MotivoDaFila[] = ['semLivre', 'carencia'];
+
+/**
+ * [NOVO] O ponto seguro do teto: como pontoSeguro, mas de 10 em 10 robôs e sem os callbacks de fila de
+ * "URA sem livre" e "carência". Pula as faixas com menos de AMOSTRA_MINIMA e para na primeira fora da meta.
+ * A mesma conta do servidor (src/domain/mapa-risco.js, tetosDoMapa), que o automático usa.
+ */
+export function pontosDoTeto(mapa: MapaDeRisco | undefined, motivos: MotivosDoMapa | undefined, status: StatusDoMapa | null = null): PontoSeguro[] {
+  return FAIXAS_LIVRES.filter((l) => l !== '0').map((livres) => {
+    const soma = new Map<string, { leads: number; fila: number }>(FAIXAS_DO_TETO.map((f) => [f, { leads: 0, fila: 0 }]));
+    for (const [k, v] of Object.entries(mapa ?? {})) {
+      const [l, r, s] = k.split('|');
+      const c = soma.get(r ?? '');
+      if (l !== livres || !c || (status ? s !== status : !STATUS.includes(s as StatusDoMapa))) continue;
+      const fora = FORA_DO_TETO.reduce((t, m) => t + (motivos?.[k]?.[m] ?? 0), 0);
+      c.leads += v.leads ?? 0;
+      c.fila += Math.max(0, (v.fila ?? 0) - fora);
+    }
+    let ate: string | null = null;
+    for (const f of FAIXAS_DO_TETO) {
+      const c = soma.get(f)!;
+      const total = c.leads + c.fila;
+      if (total < AMOSTRA_MINIMA) continue;
+      if (c.fila / total > META) return { livres, ate, parou: f };
+      ate = f;
+    }
+    return { livres, ate, parou: null };
+  });
+}
+
 /**
  * [NOVO] Etapa 2, só sugestão: o teto de robôs que o mapa sugere para o tanto de livres de agora (o
  * "até onde ficou na meta"). null = o mapa ainda não sabe (sem amostra, ou nem a menor faixa ficou na

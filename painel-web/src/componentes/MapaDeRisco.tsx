@@ -9,7 +9,7 @@ import { clsx } from 'clsx';
 import { CircleHelp, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import {
-  celulasDoMapa, FAIXAS_LIVRES, FAIXAS_ROBOS, foraDoMapa, MOTIVOS_DA_FILA, motivosDe, nivelDaCelula, pontoSeguro, resumoDoMapa, taxaEmTexto, type NivelDaCelula, type PontoSeguro,
+  celulasDoMapa, FAIXAS_LIVRES, FAIXAS_ROBOS, foraDoMapa, MOTIVOS_DA_FILA, motivosDe, nivelDaCelula, pontosDoTeto, resumoDoMapa, taxaEmTexto, type NivelDaCelula, type PontoSeguro,
 } from '../mapa-risco';
 import type { CelulaDoMapa, MapaDeRisco as Mapa, MotivoDaFila, MotivosDoMapa, StatusDoMapa } from '../tipos';
 import { Segmentado } from '../ui/base';
@@ -31,6 +31,7 @@ const FRASE: Record<NivelDaCelula, string> = {
 const nomeDosLivres = (l: string) => (l === '4+' ? '4 ou mais livres' : `${l} livre${l === '1' ? '' : 's'}`);
 const nomeDosRobos = (r: string) => (r === '0' ? 'nenhum robô' : r === '41+' ? '41 robôs ou mais' : `${r} robôs`);
 const teto = (r: string) => (r === '41+' ? '41 ou mais robôs' : `até ${r.split('-')[1]} robôs`);
+const faixaDoTeto = (r: string) => (r === '41+' ? '41 ou mais' : `${r.split('-')[0]} a ${r.split('-')[1]}`);
 const virgula = (n: number) => String(n).replace('.', ',');
 
 /** transbordos: os do período (o quadro Transbordos), para mostrar quantos o mapa não tem. */
@@ -97,7 +98,7 @@ export function MapaDeRisco({ mapa, transbordos, motivos }: { mapa: Mapa | undef
 
       {/* embaixo: o detalhe do quadrinho tocado ou, sem nenhum, o ponto seguro */}
       <div className="min-h-24 rounded-xl bg-slate-50 p-3 dark:bg-noite-800/60">
-        {atual ? <Detalhe c={atual} motivos={motivosDe(motivos, filtro, atual.livres, atual.robos)} aoFechar={() => setEscolhida(null)} /> : <PontosSeguros pontos={pontoSeguro(celulas)} />}
+        {atual ? <Detalhe c={atual} motivos={motivosDe(motivos, filtro, atual.livres, atual.robos)} aoFechar={() => setEscolhida(null)} /> : <PontosSeguros pontos={pontosDoTeto(mapa, motivos, filtro)} />}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
@@ -221,13 +222,14 @@ function PontosSeguros({ pontos }: { pontos: PontoSeguro[] }) {
           {pontos.map((p) => (
             <li key={p.livres} className={clsx('rounded-full px-2.5 py-1', p.ate ? COR.bom : p.parou ? COR.ruim : COR.pouca)}>
               <b>{nomeDosLivres(p.livres)}:</b>{' '}
-              {p.ate ? teto(p.ate) : p.parou ? `nem ${p.parou} robôs` : 'sem dados ainda'}
+              {p.ate ? teto(p.ate) : p.parou ? `nem ${faixaDoTeto(p.parou)} robôs` : 'sem dados ainda'}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-slate-500 dark:text-slate-400">Ainda sem ligações suficientes (50 por quadrinho) para dizer. O mapa vai enchendo com os dias.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Ainda sem ligações suficientes (50 por faixa de 10 robôs) para dizer. O mapa vai enchendo com os dias.</p>
       )}
+      <p className="text-[11px] text-slate-500 dark:text-slate-400">De 10 em 10 robôs, sem contar os de fila por "URA sem livre" e "carência" (menos robôs não evitariam).</p>
     </div>
   );
 }

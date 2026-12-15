@@ -169,6 +169,8 @@ function carregarConfig(overrides = {}) {
       robosFatorAgressiva: envNum('ROBOS_FATOR_AGRESSIVA', 0.7),
       // Com 1 livre só na URA, no máximo estes robôs (dois clientes juntos = callback). 0 = sem teto.
       robosMaxComUmLivre: envNum('ROBOS_MAX_COM_1_LIVRE', 6),
+      // [NOVO] Com 2 ou mais FIXOS livres, todos livres há isto (min), o teto do mapa não vale. 0 = o teto vale sempre.
+      robosTetoOciosoMs: envNum('ROBOS_TETO_OCIOSO_MIN', 2) * 60_000,
       // [NOVO] Modo automático: robôs por livre pela taxa real de derivação dos últimos 30 min, com uma
       // espera alvo, um piso e um teto por status da URA (o teto também vale com 1 livre). Enquanto mede
       // (começo do dia) ou com ROBOS_CALCULO=fixo, vale a conta de antes (ROBOS_POR_LIVRE × ROBOS_FATOR_*).

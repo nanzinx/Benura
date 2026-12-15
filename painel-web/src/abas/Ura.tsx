@@ -9,7 +9,7 @@ import { ArrowRightLeft, Bell, BellRing, Bot, Calculator, PowerOff, Search, Shie
 import { useState, type ComponentType, type ReactNode } from 'react';
 import type { ComandoUra } from '../api';
 import { useComandoUra, useGrupoRobos, useModoRobos, useRelatorioPeriodo, useRisco, useTransferirGrupoRobos, useVisao } from '../dados';
-import { celulasDoMapa, pontoSeguro, tetoSugerido } from '../mapa-risco';
+import { pontosDoTeto, tetoSugerido } from '../mapa-risco';
 import { dataBr, horaCurta, motivoLegivel } from '../formatos';
 import { descreverCalculo } from '../calculo-robos';
 import { StatusUra } from '../componentes/StatusUra';
@@ -462,6 +462,7 @@ export function Ura() {
             desligar={{ texto: 'Só sugestão' }}>
             <p>Com os livres de agora, até quantos robôs ficou na meta (1 callback de fila a cada 200 leads) nos últimos 30 dias. Com o teto ligado, o automático para ali, mesmo que a conta por livre dê mais.</p>
             <p>Sem amostra suficiente, ou com 41+ robôs na meta, não há teto: vale a conta de sempre. Só no modo automático.</p>
+            <p>Com 2 ou mais <b>fixos</b> livres, todos livres há 2 min ou mais, o teto não vale: fica a regra de sempre (na calma, todos os robôs). Quem não é fixo não conta: sai da URA pelo ocioso.</p>
             {r.tetoDoMapa.tetos && <p>Tetos agora: {Object.entries(r.tetoDoMapa.tetos).map(([l, t]) => `${l} livre(s): ${t ?? 'sem teto'}`).join(' · ')}.</p>}
           </Interruptor>
         )}
@@ -505,7 +506,7 @@ export function Ura() {
  */
 function TetoSugerido({ livres, ligados, aplicado }: { livres: number | null | undefined; ligados: number | null | undefined; aplicado: boolean }) {
   const { data } = useRelatorioPeriodo(30);
-  const { teto, ponto } = tetoSugerido(pontoSeguro(celulasDoMapa(data?.mapaRisco, null)), livres);
+  const { teto, ponto } = tetoSugerido(pontosDoTeto(data?.mapaRisco, data?.motivosMapa), livres);
   const semLivre = livres == null || livres < 1;
   const texto = !data?.mapaRisco || semLivre ? '–' : teto == null ? '?' : teto === Infinity ? 'sem teto' : `até ${teto}`;
   const acima = teto != null && teto !== Infinity && ligados != null && ligados > teto;

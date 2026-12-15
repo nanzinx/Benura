@@ -119,6 +119,8 @@ const metodosDosRobos = {
         todosComLivres: this.todosComLivresAgora(agora),
         comUmLivre: this.comUmLivreAgora(agora),
         tetoPorLivres: (livres) => this.tetoDoMapaPara(livres, agora),
+        tetoOciosoMs: this.cfg.robosTetoOciosoMs ?? 2 * 60_000,
+        fixos: this.permanentes,
         statusDaUra: this.statusAtualDaUra(),
         // Com poll lento, o status "envelhece" entre ciclos: não pode virar "sem visibilidade".
         validadeStatusMs: Math.max(VALIDADE_STATUS_MS, this.cfg.pollUraMs * 2 + 1000),
@@ -482,7 +484,8 @@ const metodosDosRobos = {
     if (this.tetosDoMapaCache && agora - this.tetosDoMapaCache.em < TETO_DO_MAPA_MS) return this.tetosDoMapaCache.tetos;
     let tetos = this.tetosDoMapaCache?.tetos ?? null;
     try {
-      tetos = tetosDoMapa(this.estatisticas.periodo(30, agora).mapaRisco);
+      const p = this.estatisticas.periodo(30, agora);
+      tetos = tetosDoMapa(p.mapaRisco, p.motivosMapa);
     } catch (e) {
       this.log.debug(`Teto do mapa indisponível agora: ${e.message}`);
     }
