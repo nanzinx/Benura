@@ -168,7 +168,19 @@ function alvoDeRobos(entrada) {
   // [NOVO] Teto do mapa de risco (botão "Teto do mapa"): até onde ficou na meta com esse tanto de livres.
   const teto = decisao.livres > 0 ? entrada.cfg.tetoPorLivres?.(decisao.livres) : null;
   if (!(teto > 0) || decisao.alvo <= teto) return decisao;
+  // [NOVO] 2 ou mais livres, todos parados há tetoOciosoMs: sobra gente, o teto não vale (fica a regra de sempre).
+  const ociosoMs = ociosoDosLivres(entrada);
+  if (decisao.livres >= 2 && entrada.cfg.tetoOciosoMs > 0 && ociosoMs >= entrada.cfg.tetoOciosoMs) {
+    return { ...decisao, motivo: `${decisao.motivo}; teto do mapa (${teto}) suspenso: ${decisao.livres} livres há ${Math.floor(ociosoMs / 60_000)} min ou mais` };
+  }
   return { ...decisao, alvo: teto, motivo: `${decisao.motivo}; teto do mapa com ${decisao.livres} livre(s): ${teto}` };
+}
+
+/** [NOVO] Há quanto tempo o livre mais recente da URA está livre (o menor entre os livres); 0 sem a hora. */
+function ociosoDosLivres({ ramaisUra, status, agora }) {
+  const desde = ramaisUra.map((r) => status.get(r)).filter((s) => s?.classe === Classe.LIVRE).map((s) => s.livreDesde);
+  if (!desde.length || desde.some((d) => !(d > 0))) return 0;
+  return Math.max(0, agora - Math.max(...desde));
 }
 
 function alvoSemTeto({ ramaisUra, status, agora, total, cfg }) {

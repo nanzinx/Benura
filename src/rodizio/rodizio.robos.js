@@ -119,6 +119,7 @@ const metodosDosRobos = {
         todosComLivres: this.todosComLivresAgora(agora),
         comUmLivre: this.comUmLivreAgora(agora),
         tetoPorLivres: (livres) => this.tetoDoMapaPara(livres, agora),
+        tetoOciosoMs: this.cfg.robosTetoOciosoMs ?? 2 * 60_000,
         statusDaUra: this.statusAtualDaUra(),
         // Com poll lento, o status "envelhece" entre ciclos: não pode virar "sem visibilidade".
         validadeStatusMs: Math.max(VALIDADE_STATUS_MS, this.cfg.pollUraMs * 2 + 1000),
