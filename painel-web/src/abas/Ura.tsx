@@ -9,7 +9,7 @@ import { ArrowRightLeft, Bell, BellRing, Bot, Calculator, PowerOff, Search, Shie
 import { useState, type ComponentType, type ReactNode } from 'react';
 import type { ComandoUra } from '../api';
 import { useComandoUra, useGrupoRobos, useModoRobos, useRelatorioPeriodo, useRisco, useTransferirGrupoRobos, useVisao } from '../dados';
-import { celulasDoMapa, pontoSeguro, tetoSugerido } from '../mapa-risco';
+import { pontosDoTeto, tetoSugerido } from '../mapa-risco';
 import { dataBr, horaCurta, motivoLegivel } from '../formatos';
 import { descreverCalculo } from '../calculo-robos';
 import { StatusUra } from '../componentes/StatusUra';
@@ -505,7 +505,7 @@ export function Ura() {
  */
 function TetoSugerido({ livres, ligados, aplicado }: { livres: number | null | undefined; ligados: number | null | undefined; aplicado: boolean }) {
   const { data } = useRelatorioPeriodo(30);
-  const { teto, ponto } = tetoSugerido(pontoSeguro(celulasDoMapa(data?.mapaRisco, null)), livres);
+  const { teto, ponto } = tetoSugerido(pontosDoTeto(data?.mapaRisco, data?.motivosMapa), livres);
   const semLivre = livres == null || livres < 1;
   const texto = !data?.mapaRisco || semLivre ? '–' : teto == null ? '?' : teto === Infinity ? 'sem teto' : `até ${teto}`;
   const acima = teto != null && teto !== Infinity && ligados != null && ligados > teto;

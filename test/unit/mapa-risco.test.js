@@ -56,18 +56,20 @@ test('[NOVO] mapa de risco: quem chama pode dizer se o callback foi invisível (
   assert.deepEqual(m['2|41+|calma'], { leads: 0, fila: 1, invisiveis: 2 });
 });
 
-test('[NOVO] tetosDoMapa: o fim da última faixa larga na meta; 41+ na meta ou sem amostra = sem teto', () => {
+test('[NOVO] tetosDoMapa: de 10 em 10 robôs, sem os de fila por "URA sem livre" e "carência"', () => {
   const { tetosDoMapa } = require('../../src/domain/mapa-risco');
   const mapa = {
-    // 1 livre: 1-20 na meta (juntando 1-10 e 11-20, e dois status), 21-40 fora → teto 20
-    '1|1-10|normal': { leads: 30, fila: 0 }, '1|11-20|calma': { leads: 30, fila: 0 }, '1|21-30|normal': { leads: 60, fila: 2 },
-    // 2 livres: 1-20 pouca amostra (pula), 21-40 na meta, 41+ fora → teto 40
-    '2|1-10|normal': { leads: 10, fila: 1 }, '2|31-40|normal': { leads: 300, fila: 1 }, '2|41+|normal': { leads: 100, fila: 3 },
+    // 1 livre: 1-10 na meta (dois status juntos), 11-20 fora → teto 10
+    '1|1-10|normal': { leads: 30, fila: 0 }, '1|1-10|calma': { leads: 30, fila: 0 }, '1|11-20|normal': { leads: 60, fila: 2 },
+    // 2 livres: 1-10 pouca amostra (pula), 11-20 e 21-30 na meta, 31-40 fora → teto 30
+    '2|1-10|normal': { leads: 10, fila: 1 }, '2|11-20|normal': { leads: 100, fila: 0 }, '2|21-30|normal': { leads: 300, fila: 1 }, '2|31-40|normal': { leads: 100, fila: 3 },
     // 3 livres: tudo na meta até 41+ → sem teto
     '3|41+|agressiva': { leads: 400, fila: 1 },
-    // 4+: a menor já fora → o mapa não sabe
-    '4+|1-10|normal': { leads: 100, fila: 5 },
+    // 4+: 1-10 fora só por "URA sem livre" e "carência" → descontados, fica na meta; 11-20 fora de verdade → teto 10
+    '4+|1-10|normal': { leads: 100, fila: 5 }, '4+|11-20|normal': { leads: 100, fila: 3 },
   };
-  assert.deepEqual(tetosDoMapa(mapa), { 1: 20, 2: 40, 3: null, '4+': null });
+  const motivos = { '4+|1-10|normal': { semLivre: 3, carencia: 2 }, '4+|11-20|normal': { juntas: 3 } };
+  assert.deepEqual(tetosDoMapa(mapa, motivos), { 1: 10, 2: 30, 3: null, '4+': 10 });
+  assert.equal(tetosDoMapa(mapa)['4+'], null, 'sem os motivos, nem a menor faixa ficou na meta: não sabe');
   assert.deepEqual(tetosDoMapa(undefined), { 1: null, 2: null, 3: null, '4+': null });
 });

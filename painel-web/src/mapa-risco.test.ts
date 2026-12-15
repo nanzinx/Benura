@@ -95,6 +95,21 @@ describe('[NOVO] motivos dos de fila e teto sugerido', () => {
     expect(motivosDe(undefined, null)).toEqual({ juntas: 0, semLivre: 0, carencia: 0 });
   });
 
+  it('pontosDoTeto: de 10 em 10, sem "URA sem livre" e "carência" (a mesma conta do servidor)', async () => {
+    const { pontosDoTeto, tetoSugerido } = await import('./mapa-risco');
+    const mapa = {
+      '1|1-10|normal': { leads: 60, fila: 0, invisiveis: 0 }, '1|11-20|normal': { leads: 60, fila: 2, invisiveis: 0 },
+      '4+|1-10|normal': { leads: 100, fila: 5, invisiveis: 0 }, '4+|11-20|normal': { leads: 100, fila: 3, invisiveis: 0 },
+    };
+    const motivos = { '4+|1-10|normal': { semLivre: 3, carencia: 2 }, '4+|11-20|normal': { juntas: 3 } };
+    const p = pontosDoTeto(mapa, motivos);
+    expect(p.find((x) => x.livres === '1')).toEqual({ livres: '1', ate: '1-10', parou: '11-20' });
+    expect(p.find((x) => x.livres === '4+')).toEqual({ livres: '4+', ate: '1-10', parou: '11-20' });
+    expect(tetoSugerido(p, 6).teto).toBe(10);
+    expect(pontosDoTeto(mapa, undefined).find((x) => x.livres === '4+')).toEqual({ livres: '4+', ate: null, parou: '1-10' });
+    expect(pontosDoTeto(mapa, motivos, 'calma').every((x) => !x.ate && !x.parou)).toBe(true);
+  });
+
   it('teto sugerido para os livres de agora: o "até onde ficou na meta" em número de robôs', async () => {
     const { tetoSugerido } = await import('./mapa-risco');
     const pontos = [
