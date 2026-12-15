@@ -168,19 +168,24 @@ function alvoDeRobos(entrada) {
   // [NOVO] Teto do mapa de risco (botão "Teto do mapa"): até onde ficou na meta com esse tanto de livres.
   const teto = decisao.livres > 0 ? entrada.cfg.tetoPorLivres?.(decisao.livres) : null;
   if (!(teto > 0) || decisao.alvo <= teto) return decisao;
-  // [NOVO] 2 ou mais livres, todos parados há tetoOciosoMs: sobra gente, o teto não vale (fica a regra de sempre).
-  const ociosoMs = ociosoDosLivres(entrada);
-  if (decisao.livres >= 2 && entrada.cfg.tetoOciosoMs > 0 && ociosoMs >= entrada.cfg.tetoOciosoMs) {
-    return { ...decisao, motivo: `${decisao.motivo}; teto do mapa (${teto}) suspenso: ${decisao.livres} livres há ${Math.floor(ociosoMs / 60_000)} min ou mais` };
+  // [NOVO] 2 ou mais FIXOS livres, todos parados há tetoOciosoMs: sobra gente que não sai da URA, o teto não
+  // vale (fica a regra de sempre). Quem não é fixo sai pelo ocioso e não segura os robôs: não conta.
+  const { fixos, ociosoMs } = fixosOciosos(entrada);
+  if (fixos >= 2 && entrada.cfg.tetoOciosoMs > 0 && ociosoMs >= entrada.cfg.tetoOciosoMs) {
+    return { ...decisao, motivo: `${decisao.motivo}; teto do mapa (${teto}) suspenso: ${fixos} fixos livres há ${Math.floor(ociosoMs / 60_000)} min ou mais` };
   }
   return { ...decisao, alvo: teto, motivo: `${decisao.motivo}; teto do mapa com ${decisao.livres} livre(s): ${teto}` };
 }
 
-/** [NOVO] Há quanto tempo o livre mais recente da URA está livre (o menor entre os livres); 0 sem a hora. */
-function ociosoDosLivres({ ramaisUra, status, agora }) {
-  const desde = ramaisUra.map((r) => status.get(r)).filter((s) => s?.classe === Classe.LIVRE).map((s) => s.livreDesde);
-  if (!desde.length || desde.some((d) => !(d > 0))) return 0;
-  return Math.max(0, agora - Math.max(...desde));
+/**
+ * [NOVO] Os fixos (cfg.fixos: os que ficam na URA de vez) livres e úteis, e há quanto tempo o mais recente
+ * deles está livre (o menor entre eles); ociosoMs 0 sem a hora de algum.
+ */
+function fixosOciosos({ ramaisUra, status, agora, cfg }) {
+  const fixos = cfg.fixos ? livresUteis(ramaisUra.filter((r) => cfg.fixos.has(String(r))), status) : [];
+  const desde = fixos.map((r) => status.get(r).livreDesde);
+  const ociosoMs = !desde.length || desde.some((d) => !(d > 0)) ? 0 : Math.max(0, agora - Math.max(...desde));
+  return { fixos: fixos.length, ociosoMs };
 }
 
 function alvoSemTeto({ ramaisUra, status, agora, total, cfg }) {

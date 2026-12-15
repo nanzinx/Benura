@@ -462,7 +462,7 @@ export function Ura() {
             desligar={{ texto: 'Só sugestão' }}>
             <p>Com os livres de agora, até quantos robôs ficou na meta (1 callback de fila a cada 200 leads) nos últimos 30 dias. Com o teto ligado, o automático para ali, mesmo que a conta por livre dê mais.</p>
             <p>Sem amostra suficiente, ou com 41+ robôs na meta, não há teto: vale a conta de sempre. Só no modo automático.</p>
-            <p>Com 2 ou mais livres, todos livres há 2 min ou mais (ninguém recebendo ligação), o teto não vale: fica a regra de sempre (na calma, todos os robôs).</p>
+            <p>Com 2 ou mais <b>fixos</b> livres, todos livres há 2 min ou mais, o teto não vale: fica a regra de sempre (na calma, todos os robôs). Quem não é fixo não conta: sai da URA pelo ocioso.</p>
             {r.tetoDoMapa.tetos && <p>Tetos agora: {Object.entries(r.tetoDoMapa.tetos).map(([l, t]) => `${l} livre(s): ${t ?? 'sem teto'}`).join(' · ')}.</p>}
           </Interruptor>
         )}
