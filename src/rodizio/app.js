@@ -186,7 +186,9 @@ function montarRodizio(overrides, { papel: pedido = null } = {}) {
   const cfgVigias = { gruposRobosIds: () => rodizio.gruposRobosIds(), idCampanha: cfgRodizio.idCampanhaRobos || undefined, fuso: cfg.agenda.fusoHorario };
   const risco = haRobos && cfgRodizio.perfis.ativo ? montarRisco({ cfgRodizio, cfgVigias, client, rodizio, log }) : null;
   const vigia = cfgRodizio.callbacksVerificarMs > 0 && haRobos ? new VigiaCallbacks({
-    client, rodizio, cfg: cfgVigias, logger: log.filho('callbacks'), perfis: risco?.perfis ?? null,
+    // [NOVO] leads derivados e transbordos de todos os grupos de robôs do dia, não só do ativo
+    client, rodizio, cfg: { ...cfgVigias, gruposRobosDoDiaIds: () => (rodizio.gruposRobosDisponiveis || []).map((g) => g.id) },
+    logger: log.filho('callbacks'), perfis: risco?.perfis ?? null,
   }) : null;
   const acoes = comPessoas ? new AcoesOperador({ client, rodizio, cfg: { dryRun: cfg.argus.dryRun }, logger: log.filho('acoes') }) : null;
   return { cfg, cfgRodizio, papel, log, rodizio, retornoFila, vigia, risco, acoes, webhooksClientes };
