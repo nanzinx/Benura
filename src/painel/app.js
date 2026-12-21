@@ -98,7 +98,7 @@ function montarLiberadosUra({ cfg, log, notificador }) {
   const client = cfg.usarMock ? new CarrosselMockClient(quieto) : new CarrosselClient(cfg.carrossel, quieto);
   const carrossel = new CarrosselService({ client, metrica: cfg.carrossel.metrica, logger: lg });
   const c = cfg.liberadosUra;
-  const fonte = new FonteVendasCarrossel({ carrossel, arquivo: c.arquivoVendas, fuso: cfg.agenda.fusoHorario, logger: lg });
+  const fonte = new FonteVendasCarrossel({ carrossel, arquivo: c.arquivoVendas, fuso: cfg.agenda.fusoHorario, logger: lg, arquivoEsteira: cfg.arquivoEsteiraManual });
   // O registro no log é o mesmo dos outros avisos (o NotificadorWebhook usa `registro` ou ele mesmo).
   const registro = notificador.registro ?? notificador;
   const grupo = c.webhook.url ? new NotificadorWebhook({ url: c.webhook.url, token: c.webhook.token, registro, logger: lg }) : null;

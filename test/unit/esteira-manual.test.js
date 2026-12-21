@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {
-  lerEsteira, totaisPorDia, rankingDaEsteira, unirDias, resumoDaEsteira, EsteiraInvalidaError,
+  lerEsteira, totaisPorDia, rankingDaEsteira, unirDias, resumoDaEsteira, EsteiraInvalidaError, diaAnteriorRecente,
 } = require('../../src/domain/esteira-manual');
 const { mapearRanking } = require('../../src/integrations/carrossel/carrossel.mapper');
 const { EsteiraManualRepository } = require('../../src/integrations/carrossel/esteira-manual.repository');
@@ -81,14 +81,20 @@ test('rankingDaEsteira: "ontem" é o último dia trabalhado e o mapper real lê 
   assert.deepEqual(mapearRanking(payload, 'hoje', 'vendaGeral').vendedores.map((v) => v.totalVendas), [500]);
 });
 
-test('[NOVO] rankingDaEsteira: venda num feriado ou fim de semana não vira o dia anterior (12/10, Nossa Senhora Aparecida)', () => {
-  const dias = totaisPorDia(lerEsteira(esteiraCsv([
+test('[NOVO] rankingDaEsteira: o dia anterior é o último dia trabalhado colado, mesmo fim de semana ou feriado', () => {
+  const linhas = [
     ['1', '09/10/2026', 'V1', '60.000,00'], // sexta
     ['2', '10/10/2026', 'V2', '1.000,00'], // sábado
     ['3', '12/10/2026', 'V3', '500,00'], // feriado
-  ])).vendas);
-  assert.equal(rankingDaEsteira(dias, HOJE, 'vendaGeral').diaOntem, '09/10/2026');
-  assert.equal(resumoDaEsteira(dias, HOJE, 50_000).diaAnterior, '09/10/2026');
+  ];
+  const dias = totaisPorDia(lerEsteira(esteiraCsv(linhas)).vendas);
+  assert.equal(rankingDaEsteira(dias, HOJE, 'vendaGeral').diaOntem, '12/10/2026');
+  assert.equal(resumoDaEsteira(dias, HOJE, 50_000).diaAnterior, '12/10/2026');
+  const sexta = totaisPorDia(lerEsteira(esteiraCsv(linhas.slice(0, 2))).vendas);
+  assert.equal(resumoDaEsteira(sexta, HOJE, 50_000).diaAnterior, '10/10/2026', 'só sexta e sábado: o sábado');
+  assert.equal(diaAnteriorRecente(sexta, HOJE), '2026-10-10');
+  const velho = totaisPorDia(lerEsteira(esteiraCsv([['1', '08/10/2026', 'V1', '60.000,00']])).vendas);
+  assert.equal(diaAnteriorRecente(velho, HOJE), null, 'antes do dia útil anterior (09/10): não substitui o Carrossel');
 });
 
 test('unirDias: a colagem nova substitui só os dias que contém e guarda os mais recentes', () => {
@@ -136,17 +142,29 @@ test('EsteiraManualRepository: limpar apaga todos os dias e grava no arquivo', a
   assert.equal(await recarregado.limpar(), 0);
 });
 
-async function redundancia({ falha, resposta, colar = true, colarEm = HOJE, limpar = false } = {}) {
+async function redundancia({ falha, resposta, colar = true, colarEm = HOJE, limpar = false, diaColado = '09/10/2026' } = {}) {
   const esteira = new EsteiraManualRepository({ arquivo: tmp(), logger: loggerNulo });
-  if (colar) await esteira.colar(esteiraCsv([['1', '09/10/2026', 'V1', '60.000,00']]), colarEm);
+  if (colar) await esteira.colar(esteiraCsv([['1', diaColado, 'V1', '60.000,00']]), colarEm);
   if (limpar) await esteira.limpar();
   const client = { async buscarRankingVendedores() { if (falha) throw falha; return resposta; } };
   return new CarrosselComRedundancia({ client, esteira, relogio: { hoje: () => HOJE }, metrica: 'vendaConcluida', logger: loggerNulo });
 }
 
-test('redundância: Carrossel no ar → usa o Carrossel, mesmo com esteira colada', async () => {
-  const resposta = { hoje: [], ontem: [], ultimaExtracao: '13/10/2026 08:00:00' };
-  assert.equal(await (await redundancia({ resposta })).buscarRankingVendedores(), resposta);
+test('redundância: Carrossel no ar e a esteira colada sem o dia útil anterior → usa o Carrossel', async () => {
+  const resposta = { hoje: [], ontem: [], ultimaExtracao: '13/10/2026 08:00:00', diaOntem: '09/10/2026' };
+  assert.equal(await (await redundancia({ resposta, diaColado: '08/10/2026' })).buscarRankingVendedores(), resposta);
+  assert.equal(await (await redundancia({ resposta, diaColado: '09/10/2026', colarEm: '2026-10-09' })).buscarRankingVendedores(), resposta,
+    'colada noutro dia: não vale');
+});
+
+test('[NOVO] redundância: esteira colada hoje com o dia útil anterior → ela é o "ontem", mesmo com o Carrossel no ar; o "hoje" segue do Carrossel', async () => {
+  const resposta = { hoje: [{ nome: 'V9', performance: [{ Equipe: 'GERAL', vendaConcluida: 700 }] }],
+    ontem: [{ nome: 'V1', performance: [{ Equipe: 'GERAL', vendaConcluida: 10 }] }], ultimaExtracao: '13/10/2026 08:00:00', diaOntem: '09/10/2026' };
+  const r = await (await redundancia({ resposta })).buscarRankingVendedores();
+  assert.equal(r.diaOntem, '09/10/2026');
+  assert.match(r.ultimaExtracao, /^Esteira colada.*\(dia anterior\) · Carrossel/);
+  assert.deepEqual(mapearRanking(r, 'ontem', 'vendaConcluida').vendedores.map((v) => [v.nome, v.totalVendas]), [['V1', 60000]]);
+  assert.deepEqual(mapearRanking(r, 'hoje', 'vendaConcluida').vendedores.map((v) => v.totalVendas), [700], 'hoje ao vivo');
 });
 
 test('[NOVO] redundância: Carrossel no ar mandando um feriado como dia anterior → o "ontem" da esteira colada; o "hoje" segue do Carrossel', async () => {
@@ -219,7 +237,9 @@ test('com o Carrossel fora do ar, a esteira colada faz a carga pela meta e o gat
 
 test('GET /manual devolve a página; POST /manual exige token, aceita esteira grande e resume; DELETE /manual limpa', async (t) => {
   const esteira = new EsteiraManualRepository({ arquivo: tmp(), logger: loggerNulo });
-  const controllers = criarControllers({ roteamento: {}, esteira, relogio: { hoje: () => HOJE }, metaDiaria: 50_000, logger: loggerNulo });
+  let recargas = 0;
+  const roteamento = { executarCargaInicial: async () => { recargas += 1; } };
+  const controllers = criarControllers({ roteamento, esteira, relogio: { hoje: () => HOJE }, metaDiaria: 50_000, logger: loggerNulo });
   const srv = criarServidor({ controllers, cfg: { tokenAdmin: 'segredo', limiteCorpoBytes: 100 }, logger: loggerNulo });
   const base = await new Promise((r) => srv.listen(0, () => r(`http://127.0.0.1:${srv.address().port}`)));
   t.after(() => srv.close());
@@ -242,6 +262,10 @@ test('GET /manual devolve a página; POST /manual exige token, aceita esteira gr
   assert.equal(corpo.diaAnterior, '09/10/2026');
   assert.deepEqual(corpo.diasColados, ['09/10/2026', '13/10/2026']);
   assert.equal(corpo.vendeuHoje.length, 3);
+  assert.equal(corpo.recarregando, true, 'trouxe o dia útil anterior (09/10, 12/10 é feriado)');
+  assert.equal(recargas, 1, 'a carga do dia é refeita com ela');
+  assert.equal((await (await enviar(esteiraCsv([['1', '13/10/2026', 'V1', '100,00']]))).json()).recarregando, false, 'só hoje: não refaz');
+  assert.equal(recargas, 1);
 
   const limpar = (headers = { Authorization: 'Bearer segredo' }) => fetch(`${base}/manual`, { method: 'DELETE', headers });
   assert.equal((await limpar({})).status, 401);

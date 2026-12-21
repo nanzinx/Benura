@@ -9,9 +9,11 @@
  *  1. o "ontem" do Carrossel, se for o mesmo dia pedido (a conta mais completa);
  *  2. senão, a foto daquele dia;
  *  3. senão, sem dados (com o motivo).
+ * [NOVO] Antes de tudo: a esteira colada hoje (página Esteira manual), se trouxer aquele dia.
  */
 
 const { ArquivoDeEstado } = require('../../utils/persistencia-json');
+const { lerJson } = require('../../utils/arquivo-json');
 const { dataLocal, horaLocal } = require('../../utils/datas');
 
 const GUARDAR_DIAS = 15;
@@ -29,8 +31,8 @@ class FonteVendasCarrossel {
    * @param {string} deps.arquivo - as fotos por dia
    * @param {string} deps.fuso
    */
-  constructor({ carrossel, arquivo, fuso, logger, agora = () => new Date() }) {
-    Object.assign(this, { carrossel, fuso, log: logger, agora });
+  constructor({ carrossel, arquivo, fuso, logger, agora = () => new Date(), arquivoEsteira = null }) {
+    Object.assign(this, { carrossel, fuso, log: logger, agora, arquivoEsteira });
     this.repositorio = new ArquivoDeEstado({ arquivo, logger });
     this.fotos = this.repositorio.carregar()?.fotos ?? {};
   }
@@ -53,6 +55,35 @@ class FonteVendasCarrossel {
     return true;
   }
 
+  /** A esteira colada hoje (o roteador grava; aqui só lê), ou null. */
+  esteiraDeHoje() {
+    if (!this.arquivoEsteira) return null;
+    const { dados } = lerJson(this.arquivoEsteira);
+    return dados && dados.coladaNoDia === dataLocal(this.fuso, this.agora()) ? dados : null;
+  }
+
+  /**
+   * [NOVO] O último dia trabalhado na esteira colada hoje, antes de `diaUra` e não antes de `minimo`
+   * (sábado/domingo também, se colaram esse dia). null = segue o dia de sempre.
+   */
+  diaAnteriorDaEsteira(diaUra, minimo) {
+    const dados = this.esteiraDeHoje();
+    if (!dados || diaUra !== dataLocal(this.fuso, this.agora())) return null;
+    const d = Object.keys(dados.dias || {}).filter((x) => x < diaUra && Object.keys(dados.dias[x] || {}).length).sort().pop();
+    return d && d >= minimo ? d : null;
+  }
+
+  /** [NOVO] As vendas do dia na esteira colada hoje. */
+  daEsteira(dia) {
+    const dados = this.esteiraDeHoje();
+    if (!dados) return null;
+    const doDia = dados.dias?.[dia];
+    const vendas = Object.values(doDia || {}).map(({ nome, total }) => ({ nome, valor: Math.round(Number(total) * 100) / 100 }));
+    if (!vendas.length) return null;
+    const hora = dados.coladaEm ? ` às ${horaLocal(this.fuso, new Date(dados.coladaEm)).slice(0, 5)}` : '';
+    return { vendas, origem: `esteira colada${hora} (${dia.split('-').reverse().join('/')})` };
+  }
+
   /** Espera a gravação em andamento (testes e desligamento). */
   aguardar() {
     return this.repositorio.aguardar();
@@ -63,6 +94,8 @@ class FonteVendasCarrossel {
    * @returns {Promise<{ vendas: Array<{ nome: string, valor: number }>, origem: string } | { vendas: null, motivo: string }>}
    */
   async vendasDoDia(dia) {
+    const daEsteira = this.daEsteira(dia);
+    if (daEsteira) return daEsteira;
     let motivoCarrossel = null;
     try {
       const r = await this.carrossel.listarVendas('ontem', { permitirFallback: false });

@@ -218,3 +218,38 @@ test('[NOVO] serviço: todos com R$ 0 gera o comunicado só com os fixos, com av
   agora = new Date('2026-11-27T11:55:00Z');
   assert.equal(await s.verificar(), null, 'com venda de verdade, para de tentar');
 });
+
+test('[NOVO] adaptador: a esteira colada hoje com aquele dia vale antes do Carrossel', async () => {
+  const dir = pasta();
+  const arquivoEsteira = path.join(dir, 'esteira.json');
+  const agora = new Date('2026-11-23T11:30:00Z'); // segunda, 08:30
+  fs.writeFileSync(arquivoEsteira, JSON.stringify({
+    coladaNoDia: '2026-11-23', coladaEm: '2026-11-23T11:29:00Z',
+    dias: { '2026-11-20': { emilly: { nome: 'Emilly Souza', total: 51000.004 } } },
+  }));
+  const fonte = new FonteVendasCarrossel({ carrossel: carrosselFalso({ diaOntem: '20/11/2026', ontem: VENDAS_17 }), arquivo: path.join(dir, 'v.json'),
+    fuso: 'America/Sao_Paulo', logger: loggerNulo, agora: () => agora, arquivoEsteira });
+  const sexta = await fonte.vendasDoDia('2026-11-20');
+  assert.deepEqual(sexta.vendas, [{ nome: 'Emilly Souza', valor: 51000 }]);
+  assert.match(sexta.origem, /esteira colada às 08:29 \(20\/11\/2026\)/);
+  assert.equal((await fonte.vendasDoDia('2026-11-19')).vendas, null, 'dia que a esteira não tem: segue o Carrossel (e a foto)');
+
+  fs.writeFileSync(arquivoEsteira, JSON.stringify({ coladaNoDia: '2026-11-20', dias: { '2026-11-20': { emilly: { nome: 'Emilly Souza', total: 1 } } } }));
+  assert.match((await fonte.vendasDoDia('2026-11-20')).origem, /Carrossel/, 'colada noutro dia: não vale');
+});
+
+test('[NOVO] Liberados: esteira colada hoje com o sábado trabalhado → as vendas são do sábado', async () => {
+  const dir = pasta();
+  const arquivoEsteira = path.join(dir, 'esteira.json');
+  const agora = new Date('2026-11-23T11:30:00Z'); // segunda
+  fs.writeFileSync(arquivoEsteira, JSON.stringify({ coladaNoDia: '2026-11-23', coladaEm: '2026-11-23T11:29:00Z',
+    dias: { '2026-11-21': { a: { nome: 'Emilly Souza', total: 60000 } } } }));
+  const fonte = new FonteVendasCarrossel({ carrossel: carrosselFalso({ diaOntem: '20/11/2026', ontem: VENDAS_17 }), arquivo: path.join(dir, 'v.json'),
+    fuso: 'America/Sao_Paulo', logger: loggerNulo, agora: () => agora, arquivoEsteira });
+  assert.equal(fonte.diaAnteriorDaEsteira('2026-11-23', '2026-11-20'), '2026-11-21');
+  assert.equal(fonte.diaAnteriorDaEsteira('2026-11-23', '2026-11-22'), null, 'mais velho que o dia de sempre: não vale');
+  const lib = new LiberadosUra({ fonte, cfg: { arquivo: path.join(dir, 'l.json'), meta: 50000, fixos: '', webhook: {} }, fuso: 'America/Sao_Paulo', logger: loggerNulo, agora: () => agora });
+  const r = await lib.gerar({ diaUra: '2026-11-23' });
+  assert.equal(r.diaVendas, '2026-11-21');
+  assert.deepEqual(r.bateram, ['Emilly Souza']);
+});

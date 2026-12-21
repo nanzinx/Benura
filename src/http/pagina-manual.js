@@ -43,7 +43,7 @@ const PAGINA_MANUAL = `<!doctype html>
 
   <div class="cartao">
     <ol>
-      <li>Na esteira, filtre <b>Etapa = Andamento</b> e o período por <b>data de cadastro</b> incluindo o <b>dia anterior trabalhado e hoje</b>.</li>
+      <li>Na esteira, filtre <b>Etapa = Andamento</b> e o período por <b>data de cadastro</b> incluindo o <b>último dia trabalhado e hoje</b>.</li>
       <li>Exporte o CSV e escolha o arquivo abaixo, <b>ou</b> copie a tabela (com o cabeçalho) e cole na caixa.</li>
       <li>Clique em <b>Enviar</b>. Durante o dia, cole de novo para atualizar as vendas de hoje.</li>
       <li>Cada colagem substitui os dias que contém. <b>Limpar esteiras coladas</b> apaga tudo o que foi colado.</li>

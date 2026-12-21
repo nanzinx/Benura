@@ -14,7 +14,7 @@
 
 const { paraNumero } = require('../utils/moeda');
 const { normalizarNome } = require('../utils/texto');
-const { diaUtil, SEM_EXTRAS } = require('./calendario');
+const { ultimoDiaUtilAntes, SEM_EXTRAS } = require('./calendario');
 
 class EsteiraInvalidaError extends Error {
   constructor(mensagem) {
@@ -124,10 +124,20 @@ function totaisPorDia(vendas) {
 }
 
 /**
- * Último dia útil antes de `hoje` (YYYY-MM-DD), entre os dias colados. [NOVO] Venda num feriado ou
- * fim de semana (alguém trabalhou) não vira o "dia anterior": quase ninguém vendeu nele.
+ * Último dia trabalhado antes de `hoje` (YYYY-MM-DD), entre os dias colados. [NOVO] Pode ser sábado,
+ * domingo ou feriado: se colaram a esteira de um dia em que trabalharam, ele é o "dia anterior".
+ * `extras` fica na assinatura por compatibilidade.
  */
-const ultimoDiaAntes = (dias, hoje, extras = SEM_EXTRAS) => Object.keys(dias).filter((d) => d < hoje && diaUtil(d, extras)).sort().pop() || null;
+const ultimoDiaAntes = (dias, hoje, extras = SEM_EXTRAS) => Object.keys(dias).filter((d) => d < hoje && Object.keys(dias[d] || {}).length).sort().pop() || null;
+
+/**
+ * [NOVO] O "dia anterior" da esteira só substitui o do Carrossel se for recente: do dia útil anterior
+ * (ou um fim de semana/feriado depois dele) até ontem. Uma esteira só com dias mais velhos não vale.
+ */
+function diaAnteriorRecente(dias, hoje, extras = SEM_EXTRAS) {
+  const d = ultimoDiaAntes(dias, hoje, extras);
+  return d && d >= ultimoDiaUtilAntes(hoje, extras) ? d : null;
+}
 
 const formatarDia = (iso) => (iso ? iso.split('-').reverse().join('/') : null);
 
@@ -180,5 +190,5 @@ function resumoDaEsteira(dias, hoje, metaDiaria, extras = SEM_EXTRAS) {
 
 module.exports = {
   resumoDaEsteira,
-  EsteiraInvalidaError, lerEsteira, totaisPorDia, rankingDaEsteira, unirDias, ultimoDiaAntes, dataDoCadastro, formatarDia,
+  EsteiraInvalidaError, lerEsteira, totaisPorDia, rankingDaEsteira, unirDias, ultimoDiaAntes, diaAnteriorRecente, dataDoCadastro, formatarDia,
 };
