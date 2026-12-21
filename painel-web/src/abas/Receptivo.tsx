@@ -143,7 +143,7 @@ function Operadores({ ura, agora }: { ura: OperadorNaUra[]; agora: number }) {
                   </td>
                   <td className="numero hidden text-right sm:table-cell">{seg != null ? cronometro(seg) : '–'}</td>
                   <td className="w-10 py-1 pr-0! text-right sm:pr-3!">
-                    <AcoesAtendente a={{ ramal: u.ramal, nome: u.nome, onde: 'ura', classe: u.classe, pausa: u.pausa, travado: u.travado }} />
+                    <AcoesAtendente a={{ ramal: u.ramal, nome: u.nome, onde: 'ura', classe: u.classe, pausa: u.pausa, travado: u.travado, noRodizio: u.noRodizio }} />
                   </td>
                 </tr>
               );

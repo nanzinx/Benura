@@ -115,4 +115,4 @@ export interface Usuario {
 export type PedidoAcao =
   | { acao: 'pausar'; ramal: string; idPausa: number }
   | { acao: 'sair-pausa' | 'ficar-disponivel' | 'deslogar' | 'liberar'; ramal: string }
-  | { acao: 'mover'; ramal: string; para: OndeTravado };
+  | { acao: 'mover'; ramal: string; para: OndeTravado; rodizio?: boolean };

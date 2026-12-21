@@ -20,6 +20,8 @@ export interface OperadorNaUra {
   statusDesde?: string | null;
   /** [NOVO] travado à mão pelo painel (o rodízio não mexe até liberarem) */
   travado?: OndeTravado | null;
+  /** [NOVO] mexido à mão "no rodízio" hoje: sem trava, segue o rodízio */
+  noRodizio?: boolean;
   /** [NOVO] quanto falta para voltar ao Ativo, ou por que não volta (só para quem está livre) */
   saida?: SaidaDaUra | null;
 }
@@ -37,6 +39,7 @@ export interface OperadorNoAtivo {
   grupo: number;
   grupoDesc: string | null;
   travado: OndeTravado | null;
+  noRodizio?: boolean;
 }
 
 /** [NOVO] relatório do dia por atendente (só o tempo no grupo da URA) */

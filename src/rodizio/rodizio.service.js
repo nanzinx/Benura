@@ -402,7 +402,8 @@ class RodizioService {
    */
   async atualizarPermanentes() {
     const comElegiveis = Boolean(this.regraDoFixoLigada() && this.elegiveis?.ramaisDoDia);
-    if (!this.fixos && !comElegiveis && !this.permanentes.size) return;
+    const noRodizio = this.travas?.ramaisNoRodizio() ?? new Set();
+    if (!this.fixos && !comElegiveis && !this.permanentes.size && !noRodizio.size) return;
     let fixos = this.fixosUra ?? new Set();
     if (this.fixos) {
       try {
@@ -417,7 +418,8 @@ class RodizioService {
       await this.elegiveis.atualizar();
       doDia = new Set([...this.elegiveis.ramaisDoDia()].map(String).filter((r) => !fixos.has(r)));
     }
-    const novos = new Set([...fixos, ...doDia]);
+    // [NOVO] Mexido à mão "no rodízio" hoje: segue o rodízio como os demais, mesmo sendo fixo.
+    const novos = new Set([...fixos, ...doDia].filter((r) => !noRodizio.has(r)));
     const mudou = novos.size !== this.permanentes.size || [...novos].some((r) => !this.permanentes.has(r));
     this.permanentes = novos;
     this.elegiveisPermanentes = doDia;
@@ -540,7 +542,7 @@ class RodizioService {
 
   /** Só quem é elegível (meta de ontem, venda hoje ou fixo) sobe; os demais nem são lidos. */
   podeIrParaUra(ramal) {
-    return !this.elegiveis || this.elegiveis.permite(ramal);
+    return !this.elegiveis || this.elegiveis.permite(ramal) || Boolean(this.travas?.noRodizio(ramal));
   }
 
   /**
@@ -1043,7 +1045,7 @@ class RodizioService {
   /** [NOVO] Quem do Ativo pode voltar para a URA ao retomar (vendeu hoje, meta de ontem ou fixo). null = sem lista. */
   elegiveisNoAtivo() {
     if (!this.elegiveis) return null;
-    return this.operadoresDoAtivo().filter(({ ramal }) => this.elegiveis.permite(ramal));
+    return this.operadoresDoAtivo().filter(({ ramal }) => this.podeIrParaUra(ramal));
   }
 
   /**
@@ -1205,10 +1207,11 @@ class RodizioService {
    * ramal fica travado lá (o rodízio e o roteador respeitam) até liberarem ou virar o dia.
    * @returns {Promise<{ ok: boolean, erro?: string, simulado?: boolean }>}
    */
-  async moverManual(ramal, para, por = null) {
+  async moverManual(ramal, para, por = null, { rodizio = false } = {}) {
     const r = String(ramal);
     const onde = this.ondeEsta(r);
     if (!onde) return { ok: false, erro: `ramal ${r} não é um humano da URA nem do Ativo` };
+    if (rodizio) return this.moverNoRodizio(r, onde, para, por);
     if (onde === para) {
       await this.travas?.travar(r, para, por);
       this.log.aviso(`Ramal ${r} travado no ${para === 'ura' ? 'grupo da URA' : 'Ativo'} pelo painel${por ? ` (${por})` : ''}.`);
@@ -1228,6 +1231,37 @@ class RodizioService {
       return { ok: false, erro };
     }
     this.log.aviso(`Ramal ${r} → ${para === 'ura' ? 'URA' : 'Ativo'} à mão pelo painel${por ? ` (${por})` : ''}: o rodízio não mexe nele até liberarem.`);
+    this.avaliarRobos().catch((e) => this.log.erro(`Falha ao avaliar robôs após mexer à mão: ${e.message}`));
+    return { ok: true, simulado: Boolean(this.cfg.dryRun) };
+  }
+
+  /**
+   * [NOVO] POST /operadores/mover { rodizio: true }: move sem travar. Até virar o dia ele conta como
+   * elegível (volta à URA pelas regras normais) e, se for fixo, perde o "na URA de vez".
+   */
+  async moverNoRodizio(r, onde, para, por) {
+    const quem = por ? ` (${por})` : '';
+    const antes = this.travas?.noRodizio(r) ? null : (this.travas?.onde(r) ?? null);
+    await this.travas?.colocarNoRodizio(r, para, por);
+    await this.atualizarPermanentes();
+    if (onde === para) {
+      this.log.aviso(`Ramal ${r} no rodízio à mão pelo painel${quem}: segue o rodízio a partir ${para === 'ura' ? 'da URA' : 'do Ativo'}.`);
+      return { ok: true, jaEstava: true };
+    }
+    let ok;
+    let erro;
+    if (para === 'ativo') ({ ok, erro } = await this.moverParaAtivo(r, `mexido à mão pelo painel, no rodízio${quem}`));
+    else {
+      ok = await this.moverParaUra(r, this.grupoNoAtivo(r));
+      if (!ok) erro = 'a transferência não foi aceita agora';
+    }
+    if (!ok) {
+      await this.travas?.tirarDoRodizio(r);
+      if (antes) await this.travas?.travar(r, antes, por);
+      await this.atualizarPermanentes();
+      return { ok: false, erro };
+    }
+    this.log.aviso(`Ramal ${r} → ${para === 'ura' ? 'URA' : 'Ativo'} à mão pelo painel${quem}, no rodízio: o rodízio segue mexendo nele.`);
     this.avaliarRobos().catch((e) => this.log.erro(`Falha ao avaliar robôs após mexer à mão: ${e.message}`));
     return { ok: true, simulado: Boolean(this.cfg.dryRun) };
   }
@@ -1252,7 +1286,7 @@ class RodizioService {
     return this.gruposAtivos.flatMap((g) => (g.ramaisOperadores || []).map(String)
       .filter((ramal) => !robos.has(ramal) && !this.ramaisUra.has(ramal))
       .map((ramal) => ({ ramal, nome: nomeDe(ramal), grupo: g.idGrupoUsuario, grupoDesc: g.grupoUsuarioDesc ?? null,
-        travado: this.travadoEm(ramal) })));
+        travado: this.travadoEm(ramal), noRodizio: Boolean(this.travas?.noRodizio(ramal)) })));
   }
 
   // ───────────────────────────── URA cheia ─────────────────────────────
@@ -1311,6 +1345,7 @@ class RodizioService {
         pausa: s?.classe === Classe.OUTRO ? s?.detalhe?.pausa ?? null : null,
         statusDesde: desdeDoStatus(s),
         travado,
+        noRodizio: Boolean(this.travas?.noRodizio(ramal)),
         // [NOVO] quanto falta para voltar ao Ativo, ou por que não volta (só para quem está livre)
         saida: s ? saidaDaUra({
           classe: s.classe, livreDesde: s.livreDesde, agora, limiteMs: this.limiteOciosoMs(ramal),
