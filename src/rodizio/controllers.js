@@ -226,7 +226,7 @@ function criarRotasDoRodizio({
   const sairPausa = acao((c) => acoes.sairPausa(c.ramal, quem(c)));
   const ficarDisponivel = acao((c) => acoes.ficarDisponivel(c.ramal, quem(c)));
   const deslogar = acao((c) => acoes.deslogar(c.ramal, quem(c)));
-  const mover = acao((c) => acoes.mover(c.ramal, c.para, quem(c)));
+  const mover = acao((c) => acoes.mover(c.ramal, c.para, quem(c), { rodizio: c.rodizio === true }));
   const liberar = acao((c) => acoes.liberar(c.ramal, quem(c)));
 
   /** [NOVO] PUT /robos/modo { modo: automatico|panico|desligados } — o modo dos robôs, escolhido no painel. */

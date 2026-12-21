@@ -165,3 +165,31 @@ test('limite da pausa: casa pelo começo do nome, sem acento nem maiúscula', ()
   assert.equal(limiteDaPausaMin('Banheiro'), 5);
   assert.equal(limiteDaPausaMin('TREINAMENTO'), null);
 });
+
+test('mover no rodízio: sem trava; conta como elegível o resto do dia e o fixo deixa de ficar de vez', async () => {
+  const { acoes, svc, travas, transferidos } = montar();
+  svc.fixosUra = new Set(['201']);
+  svc.elegiveis = { permite: () => false };
+  await travas.travar('301', 'ativo', 'ana');
+  await acoes.mover('301', 'ura', 'ana', { rodizio: true });
+  assert.deepEqual(transferidos, ['301→7']);
+  assert.equal(travas.onde('301'), null, 'a trava antiga sai');
+  assert.equal(travas.noRodizio('301'), true);
+  svc.statusUra.set('301', { classe: Classe.LIVRE, ts: Date.now(), livreDesde: Date.now() - 10 * 60_000, detalhe: { nome: 'Caio' } });
+  assert.equal(svc.deveDevolver('301', Date.now()), true, 'no rodízio: o ocioso devolve');
+  assert.equal(svc.podeIrParaUra('301'), true, 'e volta à URA pelas regras normais');
+  assert.equal(svc.podeIrParaUra('302'), false);
+
+  assert.equal(svc.permanentes.has('201'), true);
+  await assert.rejects(acoes.mover('201', 'ativo', 'ana', { rodizio: true }), /grupo do Ativo/);
+  assert.equal(travas.noRodizio('201'), false, 'não moveu: desfaz');
+  assert.equal(svc.permanentes.has('201'), true, 'e segue fixo');
+  svc.movidos['201'] = { origemGrupoId: 3, entrouEm: Date.now() };
+  await acoes.mover('201', 'ativo', 'ana', { rodizio: true });
+  assert.equal(travas.onde('201'), null);
+  assert.equal(svc.permanentes.has('201'), false, 'fixo no rodízio: o ciclo do Ativo não puxa de volta na hora');
+
+  await acoes.mover('301', 'ura', 'ana');
+  assert.equal(travas.noRodizio('301'), false, 'mover com trava tira do rodízio');
+  assert.equal(travas.onde('301'), 'ura');
+});

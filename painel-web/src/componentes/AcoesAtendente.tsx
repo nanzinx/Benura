@@ -7,7 +7,7 @@
  */
 
 import { clsx } from 'clsx';
-import { ArrowLeft, ArrowRightLeft, ChevronRight, Coffee, LoaderCircle, LogOut, MoreVertical, Play, Unlock, UserCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, ChevronRight, Coffee, LoaderCircle, LogOut, MoreVertical, Play, Repeat, Unlock, UserCheck } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { SegurarAoVivo, useAcaoOperador, usePausasDisponiveis } from '../dados';
@@ -23,6 +23,7 @@ export interface Atendente {
   classe?: Classe | null;
   pausa?: string | null;
   travado?: OndeTravado | null;
+  noRodizio?: boolean;
 }
 
 const LARGURA = 264;
@@ -130,6 +131,15 @@ export function AcoesAtendente({ a }: { a: Atendente }) {
           perigo: true,
         } : undefined)}>
         {naUra ? 'Mandar para o Ativo' : 'Trazer para a URA'}
+      </Item>
+      <Item icone={<Repeat className="size-4" />}
+        nota={a.noRodizio ? 'Já está no rodízio à mão hoje' : 'Sem trava: o rodízio segue mexendo nele hoje'}
+        onClick={() => executar({ acao: 'mover', ramal: a.ramal, para: naUra ? 'ativo' : 'ura', rodizio: true }, naUra ? {
+          titulo: `Mandar ${quem} para o Ativo, no rodízio?`,
+          texto: <p>Volta ao grupo do Ativo dele <b>sem trava</b>: quando atender lá e ficar livre, volta para a URA pelas regras normais (mesmo sem meta ou venda), até virar o dia. Se for fixo, hoje ele segue o rodízio como os demais.</p>,
+          confirmar: 'Mandar no rodízio',
+        } : undefined)}>
+        {naUra ? 'Mandar para o Ativo (no rodízio)' : 'Trazer para a URA (no rodízio)'}
       </Item>
       {a.travado && (
         <Item icone={<Unlock className="size-4" />} onClick={() => executar({ acao: 'liberar', ramal: a.ramal })} nota={`Travado ${a.travado === 'ura' ? 'na URA' : 'no Ativo'} à mão`}>

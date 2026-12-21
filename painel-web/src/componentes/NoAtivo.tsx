@@ -54,7 +54,7 @@ export function NoAtivo({ lista }: { lista: OperadorNoAtivo[] }) {
                       <Lock className="size-3" aria-hidden /> Travado
                     </span>
                   )}
-                  <AcoesAtendente a={{ ramal: o.ramal, nome: o.nome, onde: 'ativo', travado: o.travado }} />
+                  <AcoesAtendente a={{ ramal: o.ramal, nome: o.nome, onde: 'ativo', travado: o.travado, noRodizio: o.noRodizio }} />
                 </li>
               ))}
             </ul>

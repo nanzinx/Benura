@@ -219,7 +219,11 @@ export function useAcaoOperador() {
     onSuccess: (r, p) => {
       const quem = p.nome ?? `ramal ${p.ramal}`;
       let texto = `${TEXTOS_ACAO[p.acao]}: ${quem}`;
-      if (p.acao === 'mover') {
+      if (p.acao === 'mover' && p.rodizio) {
+        texto = r.jaEstava
+          ? `${quem} já estava ${p.para === 'ura' ? 'na URA' : 'no Ativo'}: segue no rodízio`
+          : `${quem} ${p.para === 'ura' ? 'veio para a URA' : 'foi para o Ativo'} e segue no rodízio`;
+      } else if (p.acao === 'mover') {
         texto = r.jaEstava
           ? `${quem} já estava ${p.para === 'ura' ? 'na URA' : 'no Ativo'}: travado lá até liberar`
           : `${quem} ${p.para === 'ura' ? 'veio para a URA' : 'foi para o Ativo'} e fica lá até liberar`;

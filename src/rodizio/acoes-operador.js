@@ -79,11 +79,11 @@ class AcoesOperador {
     return this.executar(`Deslogar o ramal ${ramal}`, por, ramal, () => this.client.deslogarOperador(String(ramal)));
   }
 
-  /** Ativo ↔ URA, e fica travado lá até liberarem. */
-  async mover(ramal, para, por = null) {
+  /** Ativo ↔ URA, e fica travado lá até liberarem ([NOVO] ou, com `rodizio`, sem trava: segue o rodízio). */
+  async mover(ramal, para, por = null, { rodizio = false } = {}) {
     if (para !== 'ativo' && para !== 'ura') throw new AcaoRecusada('informe para onde: "ativo" ou "ura"');
     this.exigirHumano(ramal);
-    const r = await this.rodizio.moverManual(String(ramal), para, por);
+    const r = await this.rodizio.moverManual(String(ramal), para, por, { rodizio: rodizio === true });
     if (!r.ok) throw new AcaoRecusada(r.erro || 'não foi possível mover agora', 409);
     return { ok: true, simulado: Boolean(r.simulado), jaEstava: Boolean(r.jaEstava) };
   }
