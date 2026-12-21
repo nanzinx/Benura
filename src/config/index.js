@@ -292,6 +292,10 @@ function carregarConfig(overrides = {}) {
       // [NOVO] Botão "Teto do mapa" do painel (o automático não liga mais robôs que o teto do mapa de risco).
       arquivoTetoDoMapa: env('ROBOS_TETO_DO_MAPA_FILE', path.join(DADOS, 'state-teto-do-mapa.json')),
       tetoDoMapaPadrao: envBool('ROBOS_TETO_DO_MAPA', true),
+      // [NOVO] Botão "Bloquear desligamento de robôs em atendimento": nenhum robô em ligação é deslogado
+      // (a Argus avisou que derrubar ligação afeta a reputação). Desligado = como antes (emergência derruba).
+      arquivoBloqueioEmLigacao: env('ROBOS_BLOQUEIO_EM_LIGACAO_FILE', path.join(DADOS, 'state-bloqueio-em-ligacao.json')),
+      bloqueioEmLigacaoPadrao: envBool('ROBOS_BLOQUEAR_DESLIGAR_EM_LIGACAO', false),
       // [NOVO] O serviço dos robôs sem responder por isso: o de pessoas para os robôs parados (rede de segurança).
       robosSemRespostaMs: envNum('ROBOS_SEM_RESPOSTA_S', 30) * 1000,
     },

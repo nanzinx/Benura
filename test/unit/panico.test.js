@@ -24,6 +24,7 @@ function robosFalsos(ligados = ['900', '901'], emLigacao = []) {
     resumo() { return { ligados: this.ligados.size, alvo: null }; },
     async sincronizar() { chamadas.push('sincronizar'); },
     async desligar(ramais, motivo) { chamadas.push(`desligar ${ramais.join(',')} (${motivo})`); this.ligados.clear(); },
+    async derrubar(ramais, motivo) { return this.desligar(ramais, motivo); },
     async encerrarSemDerrubar(motivo) { chamadas.push(`encerrarSemDerrubar (${motivo})`); },
     async aumentar() { chamadas.push('aumentar'); },
     async reduzir() { chamadas.push('reduzir'); },

@@ -101,6 +101,8 @@ class EspelhoRobos {
 
   async desligar() {}
 
+  async derrubar() {}
+
   async encerrarSemDerrubar() {}
 
   async reduzirPoupando() {}
@@ -164,7 +166,7 @@ function aplicarRetrato(svc, retrato, recebidoEm) {
 }
 
 /** Do resumo dos robôs, o que o /health do de pessoas (e a tela) mostra. */
-const CAMPOS_DO_RESUMO = ['robos', 'tetoDoMapa', 'panico', 'ajusteRobos', 'ultimoLivreSaindo', 'gruposRobos', 'gruposRobosDisponiveis', 'grupoRobos'];
+const CAMPOS_DO_RESUMO = ['robos', 'tetoDoMapa', 'bloqueioEmLigacao', 'panico', 'ajusteRobos', 'ultimoLivreSaindo', 'gruposRobos', 'gruposRobosDisponiveis', 'grupoRobos'];
 function resumoParaPessoas(svc) {
   // Um erro aqui não pode derrubar a conversa (o de pessoas pararia os robôs achando que este caiu).
   try {

@@ -156,6 +156,10 @@ function montarRodizio(overrides, { papel: pedido = null } = {}) {
     tetoDoMapa: comRobos ? new Interruptor({
       nome: 'Teto do mapa nos robôs', arquivo: cfgRodizio.arquivoTetoDoMapa, padrao: cfgRodizio.tetoDoMapaPadrao, logger: log.filho('robos'),
     }) : null,
+    // [NOVO] botão "Bloquear desligamento de robôs em atendimento": nenhum robô em ligação é deslogado
+    bloqueioEmLigacao: comRobos ? new Interruptor({
+      nome: 'Bloquear desligamento de robôs em atendimento', arquivo: cfgRodizio.arquivoBloqueioEmLigacao, padrao: cfgRodizio.bloqueioEmLigacaoPadrao, logger: log.filho('robos'),
+    }) : null,
     panico: comRobos ? new Interruptor({
       nome: 'Pânico dos robôs', arquivo: cfgRodizio.arquivoPanico, padrao: cfgRodizio.panicoPadrao, logger: log.filho('robos'),
     }) : null,

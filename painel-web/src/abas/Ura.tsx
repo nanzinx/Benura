@@ -466,6 +466,16 @@ export function Ura() {
             {r.tetoDoMapa.tetos && <p>Tetos agora: {Object.entries(r.tetoDoMapa.tetos).map(([l, t]) => `${l} livre(s): ${t ?? 'sem teto'}`).join(' · ')}.</p>}
           </Interruptor>
         )}
+        {r.bloqueioEmLigacao && (
+          <Interruptor comando="robos/bloquear-desligamento" titulo="Bloquear desligamento de robôs em atendimento"
+            estado={r.bloqueioEmLigacao.ligado ? { texto: 'bloqueado', tom: 'ok' } : { texto: 'desbloqueado', tom: 'neutro' }}
+            resumo={r.bloqueioEmLigacao.ligado ? 'Nenhum robô em atendimento é desligado: ele termina a ligação e só então sai.' : 'Na emergência (ninguém livre na URA), os robôs são desligados mesmo em atendimento.'}
+            ligar={{ texto: 'Bloquear', confirmar: { titulo: 'Bloquear o desligamento de robôs em atendimento?', texto: 'Na emergência (ninguém livre na URA), no pânico e ao desligar a automação, os robôs em ligação não são mais derrubados: terminam a chamada e saem logo depois. A ligação que chegar nesse meio tempo pode cair no callback.' } }}
+            desligar={{ texto: 'Desbloquear' }}>
+            <p>A Argus avisou que derrubar robô em ligação pode prejudicar a reputação e o desempenho da empresa. Bloqueado, o BenURA nunca desloga um robô que está em atendimento.</p>
+            <p>Os robôs parados continuam saindo na hora. Os em ligação saem no ciclo seguinte ao fim da chamada. Ao desligar a automação, o painel espera até 15 min por eles.</p>
+          </Interruptor>
+        )}
         <Interruptor comando="ura/cheia" titulo="URA cheia"
           estado={cheia?.ligada ? { texto: `ligada desde ${horaCurta(cheia.desde)}`, tom: 'alerta' } : { texto: 'rodízio normal', tom: 'neutro' }}
           resumo="Quem atender no Ativo sobe para a URA, sem olhar meta ou venda."

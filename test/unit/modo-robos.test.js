@@ -33,6 +33,7 @@ function montar(modo = 'automatico') {
     reduzir: async () => comandos.push('reduzir'),
     aumentar: async () => comandos.push('aumentar'),
     desligar: async () => comandos.push('desligar'),
+    derrubar: async () => comandos.push('desligar'),
   };
   const svc = new RodizioService({
     client: {}, transferencias: {}, robos, repositorio: { salvar: () => {} }, logger: loggerNulo,

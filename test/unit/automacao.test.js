@@ -30,7 +30,7 @@ test('automação: sem arquivo está ligada; desligada espera (sem tocar em nada
 });
 
 /** Painel com rodízio e PM2 falsos. */
-function montarControle({ ligadosPorChamada = [2, 1, 0], rodizioFora = false, esperaRobosMs = 60_000, dryRunPeloEnv = false, separado = false } = {}) {
+function montarControle({ ligadosPorChamada = [2, 1, 0], rodizioFora = false, esperaRobosMs = 60_000, dryRunPeloEnv = false, separado = false, bloqueio = false } = {}) {
   const arquivo = arquivoTemp();
   const arquivoSimulacao = path.join(path.dirname(arquivo), 'state-simulacao.json');
   const chamadas = [];
@@ -40,8 +40,8 @@ function montarControle({ ligadosPorChamada = [2, 1, 0], rodizioFora = false, es
     chamar: async (servico, caminho, { corpo }) => {
       chamadas.push(`${servico} ${caminho} ${corpo}`);
       if (rodizioFora) return { status: 0, corpo: { erro: 'Rodízio e robôs fora do ar' } };
-      const ligados = JSON.parse(corpo).derrubar ? 0 : ligadosPorChamada[Math.min(n++, ligadosPorChamada.length - 1)];
-      return { status: 200, corpo: { ligados } };
+      const ligados = JSON.parse(corpo).derrubar && !bloqueio ? 0 : ligadosPorChamada[Math.min(n++, ligadosPorChamada.length - 1)];
+      return { status: 200, corpo: { ligados, bloqueioEmLigacao: bloqueio } };
     },
     // [NOVO] robôs no benura-robos
     ...(separado ? { robosSeparados: () => true } : {}),
@@ -88,6 +88,17 @@ test('desligar: robô que não sai até o prazo é derrubado; rodízio fora do a
   assert.ok(lento.chamadas.includes('rodizio /automacao/encerrar-robos {"derrubar":true}'), 'derruba depois do prazo');
   assert.equal(lento.chamadas.at(-1), '$ npx pm2 stop benura-roteador benura-rodizio benura-rotinas');
 
+  // [NOVO] com o bloqueio de desligamento em atendimento: passa do prazo e segue esperando as ligações terminarem
+  const bloqueado = montarControle({ ligadosPorChamada: [3, 3, 3, 3, 2, 0], esperaRobosMs: 10_000, bloqueio: true });
+  bloqueado.controle.desligar('x');
+  await bloqueado.terminar();
+  assert.equal(bloqueado.chamadas.filter((c) => c.includes('encerrar-robos')).length, 6, 'esperou até sobrar nenhum');
+  assert.equal(bloqueado.controle.estado().aviso ?? null, null);
+  const preso = montarControle({ ligadosPorChamada: [1], esperaRobosMs: 10_000, bloqueio: true });
+  preso.controle.desligar('x');
+  await preso.terminar();
+  assert.match(preso.controle.estado().aviso, /900 s \(bloqueio de desligamento em atendimento ligado\)/, 'no limite, avisa e para');
+
   const fora = montarControle({ rodizioFora: true });
   fora.controle.desligar('x');
   await fora.terminar();
@@ -102,13 +113,14 @@ test('rodízio: ao desligar a automação, para de mover gente e de decidir rob�
     async sincronizar() { chamadas.push('sincronizar'); },
     async encerrarSemDerrubar(m) { chamadas.push(`encerrar (${m})`); this.ligados.delete('900'); },
     async desligar(r, m) { chamadas.push(`desligar ${r.join(',')} (${m})`); this.ligados.clear(); },
+    async derrubar(ramais, motivo) { return this.desligar(ramais, motivo); },
   };
   const svc = new RodizioService({ client: {}, transferencias: {}, robos, repositorio: {}, logger: loggerNulo, cfg: { robosModo: 'panico' } });
   svc.ramaisRobos = ['900', '901'];
-  assert.deepEqual(await svc.encerrarRobosParaDesligar(), { ligados: 1 });
+  assert.deepEqual(await svc.encerrarRobosParaDesligar(), { ligados: 1, bloqueioEmLigacao: false });
   assert.equal(await svc.cicloAtivo(), undefined, 'não move ninguém');
   assert.equal(await svc.aplicarDecisaoDosRobos(), undefined);
-  assert.deepEqual(await svc.encerrarRobosParaDesligar({ derrubar: true }), { ligados: 0 });
+  assert.deepEqual(await svc.encerrarRobosParaDesligar({ derrubar: true }), { ligados: 0, bloqueioEmLigacao: false });
   assert.deepEqual(chamadas, [
     'sincronizar', 'encerrar (automação desligada pelo painel)', 'sincronizar', 'desligar 901 (automação desligada pelo painel)',
   ]);
