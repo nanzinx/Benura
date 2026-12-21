@@ -93,11 +93,16 @@ class VigiaCallbacks {
     return inicio != null && inicio >= (this.rodizio.iniciadoEm ?? Infinity);
   }
 
+  /**
+   * [NOVO] Os grupos de robôs ativos e todos os outros de robôs (URA PORT 1, 2, 3…): trocar o grupo no
+   * meio do dia não some com os leads derivados e os transbordos do grupo anterior.
+   */
   gruposRobosIds() {
-    const ids = typeof this.cfg.gruposRobosIds === 'function'
-      ? this.cfg.gruposRobosIds()
-      : this.cfg.gruposRobosIds;
-    return Array.isArray(ids) ? ids : [];
+    const ler = (v) => {
+      const ids = typeof v === 'function' ? v() : v;
+      return Array.isArray(ids) ? ids : [];
+    };
+    return [...new Set([...ler(this.cfg.gruposRobosIds), ...ler(this.cfg.gruposRobosDoDiaIds)])];
   }
 
   async lerLigacoes(ultimosMinutos = this.cfg.janelaMin, maxPaginas = 5) {
@@ -115,7 +120,11 @@ class VigiaCallbacks {
    */
   async lerDiaSePreciso(agora) {
     const hoje = dataLocal(this.cfg.fuso, new Date(agora));
-    if (this.diaLido === hoje || !this.rodizio.registrarEncerramentoDoRelatorio) return;
+    if (!this.rodizio.registrarEncerramentoDoRelatorio) return;
+    // [NOVO] Por grupo: um grupo que aparece depois (ou o de antes da troca) também tem o dia lido.
+    if (this.diaLido !== hoje) this.gruposLidos = new Set();
+    const faltam = this.gruposRobosIds().filter((g) => !this.gruposLidos?.has(g));
+    if (this.diaLido === hoje && !faltam.length) return;
     if (this.diaFalhouEm != null && agora - this.diaFalhouEm < DIA_DE_NOVO_MS) return;
     const [h, m] = horaLocal(this.cfg.fuso, new Date(agora)).split(':').map(Number);
     let lidas = 0;
@@ -124,7 +133,7 @@ class VigiaCallbacks {
     try {
       // Página por página, sem juntar o dia inteiro na memória.
       this.idCampanha ??= await escolherCampanha(this.client, this.cfg.idCampanha);
-      for (const idGrupoUsuario of this.gruposRobosIds()) {
+      for (const idGrupoUsuario of faltam) {
         await this.client.ligacoesDetalhadas({ idCampanha: this.idCampanha, idGrupoUsuario, ultimosMinutos: h * 60 + m + 1 }, {
           maxPaginas: PAGINAS_DO_DIA,
           aoReceber: (pagina) => {
@@ -135,6 +144,7 @@ class VigiaCallbacks {
             }
           },
         });
+        this.gruposLidos.add(idGrupoUsuario);
       }
     } catch (e) {
       this.diaFalhouEm = agora;
@@ -144,7 +154,7 @@ class VigiaCallbacks {
     this.diaLido = hoje;
     this.diaFalhouEm = null;
     const porResultado = Object.entries(resultados).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([v, n]) => `${v}: ${n}`).join(' | ');
-    this.log.info(`Vigia de callbacks: dia lido desde 00:00 (${lidas} ligação(ões) dos robôs; ${novas} nova(s) nos leads derivados e transbordos).`
+    this.log.info(`Vigia de callbacks: dia lido desde 00:00, grupo(s) ${faltam.join(', ') || '—'} (${lidas} ligação(ões) dos robôs; ${novas} nova(s) nos leads derivados e transbordos).`
       + (porResultado ? ` Resultados: ${porResultado}.` : ''));
   }
 

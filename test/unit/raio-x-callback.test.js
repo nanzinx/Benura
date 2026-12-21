@@ -247,3 +247,34 @@ test('vigia de callbacks: consulta o relatório dos grupos atuais, que mudam ent
   await vigia.verificar();
   assert.deepEqual(pedidos, [1, 2], 'na segunda leitura consulta os novos grupos atuais');
 });
+
+test('[NOVO] vigia: trocar o URA PORT no meio do dia não some com os leads e transbordos do grupo anterior', async () => {
+  const { EstatisticasDia } = require('../../src/rodizio/estatisticas-dia');
+  const agora = T('11:10:00');
+  const estatisticas = new EstatisticasDia({ fusoHorario: FUSO }).carregar(agora);
+  const porGrupo = {
+    1: [{ idLigacao: 1, dataHoraLigacao: '2026-10-15T08:01:00', resultadoLigacao: 'ATENDIMENTO' }, { idLigacao: 2, dataHoraLigacao: '2026-10-15T08:30:00', resultadoLigacao: 'ATENDIMENTO' }],
+    3: [{ idLigacao: 3, dataHoraLigacao: '2026-10-15T10:01:00', resultadoLigacao: 'ATENDIMENTO' }],
+  };
+  const pedidos = [];
+  let disponiveis = [3];
+  const vigia = new VigiaCallbacks({
+    client: { listarCampanhas: async () => [{ idCampanha: 3, ativo: true }], ligacoesDetalhadas: async (f, o = {}) => {
+      pedidos.push(f.idGrupoUsuario);
+      const l = porGrupo[f.idGrupoUsuario] ?? [];
+      if (o.aoReceber) { o.aoReceber(l); return []; }
+      return l;
+    } },
+    rodizio: { teveRoboLigado: () => false, registrarCallbackDoRelatorio: () => {}, registrarEncerramentoDoRelatorio: (e) => estatisticas.registrarEncerramento(agora, e, 'relatório') },
+    cfg: { gruposRobosIds: [3], gruposRobosDoDiaIds: () => disponiveis, fuso: FUSO },
+    logger: loggerNulo,
+  });
+  await vigia.verificar(agora);
+  assert.equal(estatisticas.resumo().leadsDerivados, 1, 'só o URA PORT 3 conhecido ainda');
+  disponiveis = [1, 2, 3]; // os grupos de robôs chegam da Argus
+  await vigia.verificar(agora);
+  assert.deepEqual(pedidos, [3, 1, 2], 'lê o dia dos grupos que faltavam, uma vez cada');
+  assert.equal(estatisticas.resumo().leadsDerivados, 3, 'URA PORT 1 (usado de manhã) + URA PORT 3');
+  await vigia.verificar(agora);
+  assert.equal(pedidos.length, 3);
+});
