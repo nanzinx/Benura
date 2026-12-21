@@ -235,7 +235,8 @@ class RoteamentoService {
     if (vendas.vendedores.length === 0) {
       throw new CargaInicialError('Carga inicial adiada: o Carrossel não retornou vendas do dia anterior.');
     }
-    this.exigirDiaUtil(vendas.diaOntem);
+    // [NOVO] Da esteira colada, o dia anterior é o último dia trabalhado (sábado/domingo também): vale.
+    if (vendas.fonte !== 'esteira') this.exigirDiaUtil(vendas.diaOntem);
     return vendas;
   }
 

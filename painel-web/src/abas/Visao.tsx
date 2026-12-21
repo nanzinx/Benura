@@ -227,9 +227,9 @@ export function Roteador() {
         <div className="col-span-2 md:col-span-1">{mini('Meta diária', s ? reais(s.meta) : '–')}</div>
       </div>
       {/* [NOVO] a carga do dia adiada (ex.: o Carrossel mandou um feriado como dia anterior): o motivo e o que fazer */}
-      {s && !s.cargaInicialFeita && s.cargaAdiada && (
+      {s && s.cargaAdiada && (
         <p className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-100">
-          {s.cargaAdiada}
+          {s.cargaInicialFeita ? `A última recarga não saiu; segue valendo a carga anterior. ${s.cargaAdiada}` : s.cargaAdiada}
         </p>
       )}
       <div className="grid gap-5 lg:grid-cols-2">
