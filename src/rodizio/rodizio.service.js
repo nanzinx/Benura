@@ -90,11 +90,11 @@ class RodizioService {
     client, transferencias, robos, repositorio, cfg, logger, diretorio = null, elegiveis = null, uraCheia = null, ajuste = null,
     panico = null, fixos = null, termometro = null, statusDaUra = null, estatisticas = null, retencao = null, travas = null,
     modoRobos = null, contasSupervisores = null, papel = 'tudo', ligacaoRobos = null, robosDeEmergencia = null,
-    grupoRobos = null, regraDoFixo = null, tetoDoMapa = null,
+    grupoRobos = null, regraDoFixo = null, tetoDoMapa = null, bloqueioEmLigacao = null,
   }) {
     Object.assign(this, {
       client, transferencias, robos, repositorio, cfg, log: logger, diretorio, elegiveis, uraCheia, ajuste, panico, fixos,
-      termometro, statusDaUra, estatisticas, retencao, travas, modoRobos, contasSupervisores, regraDoFixo, tetoDoMapa,
+      termometro, statusDaUra, estatisticas, retencao, travas, modoRobos, contasSupervisores, regraDoFixo, tetoDoMapa, bloqueioEmLigacao,
     });
     this.grupoRobos = grupoRobos || new GrupoRobos({ arquivo: cfg?.arquivoGrupoRobos ?? null, logger: this.log });
     this.gruposRobosDisponiveis = [];
@@ -119,6 +119,7 @@ class RodizioService {
       this.termometro = termometroRemoto(this.filaParaOutroLado);
     }
     if (this.robos) this.robos.modoAtual = () => this.modoDosRobos();
+    if (this.robos) this.robos.bloquearEmLigacao = () => Boolean(this.bloqueioEmLigacao?.ligado());
     /** Na URA de vez: os fixos (FIXOS_PERMANENTES_URA) e [NOVO] os elegíveis do dia (ELEGIVEIS_PERMANENTES_URA).
      *  A regra do ocioso, o excesso da URA cheia e o "Alocar todos no Ativo" não valem para eles. */
     this.permanentes = new Set();
@@ -225,6 +226,7 @@ class RodizioService {
     this.panico?.carregar();
     this.regraDoFixo?.carregar();
     this.tetoDoMapa?.carregar();
+    this.bloqueioEmLigacao?.carregar();
     this.statusDaUra?.carregar();
     this.retencao?.carregar();
     this.travas?.carregar();
@@ -1430,6 +1432,8 @@ class RodizioService {
       tetoDoMapa: this.tetoDoMapa ? {
         ...this.tetoDoMapa.resumo(), tetos: this.tetosDoMapaAgora(), agora: this.tetoDoMapaPara(this.ultimosLivres ?? 0),
       } : null,
+      // [NOVO] botão "Bloquear desligamento de robôs em atendimento"
+      bloqueioEmLigacao: this.bloqueioEmLigacao ? this.bloqueioEmLigacao.resumo() : null,
       ajusteRobos: this.ajuste ? this.ajuste.resumo() : null,
       dryRun: Boolean(this.cfg.dryRun),
       desligandoAutomacao: this.desligandoAutomacao,

@@ -219,7 +219,7 @@ const metodosDosRobos = {
     if (panico.tipo === 'fixo') return this.reduzirAMetade(panico, agora);
     const ligados = [...(this.robos.ligados || [])];
     if (!ligados.length) return undefined;
-    if (livres === 0) return this.robos.desligar(ligados, panico.texto);
+    if (livres === 0) return this.robos.derrubar(ligados, panico.texto);
     return this.robos.encerrarSemDerrubar(panico.texto);
   },
 
@@ -524,6 +524,17 @@ const metodosDosRobos = {
     return Number.isFinite(teto) && teto > 0 ? teto : null;
   },
 
+  bloqueioEmLigacaoLigado() {
+    return Boolean(this.bloqueioEmLigacao?.ligado());
+  },
+
+  /** [NOVO] POST/DELETE /robos/bloquear-desligamento: robôs em ligação nunca são deslogados (ou, desligado, como antes). */
+  definirBloqueioEmLigacao(ligado) {
+    if (!this.bloqueioEmLigacao) throw new Error('Bloqueio de desligamento em atendimento indisponível neste serviço.');
+    const mudou = this.bloqueioEmLigacao.definir(Boolean(ligado));
+    return { ...this.bloqueioEmLigacao.resumo(), mudou };
+  },
+
   /** [NOVO] POST/DELETE /robos/teto-do-mapa: o automático respeita (ou não) o teto do mapa. */
   definirTetoDoMapa(ligado) {
     if (!this.tetoDoMapa) throw new Error('Teto do mapa indisponível neste serviço.');
@@ -633,9 +644,9 @@ const metodosDosRobos = {
     if (this.ramaisRobos.length) await this.robos.sincronizar(this.ramaisRobos);
     const motivo = 'automação desligada pelo painel';
     const ligados = [...(this.robos.ligados || [])];
-    if (ligados.length && derrubar) await this.robos.desligar(ligados, motivo);
+    if (ligados.length && derrubar) await this.robos.derrubar(ligados, motivo);
     else if (ligados.length) await this.robos.encerrarSemDerrubar(motivo);
-    return { ligados: this.robos.ligados ? this.robos.ligados.size : null };
+    return { ligados: this.robos.ligados ? this.robos.ligados.size : null, bloqueioEmLigacao: this.bloqueioEmLigacaoLigado() };
   },
 
   assumirRobosManualmente(minutos) {

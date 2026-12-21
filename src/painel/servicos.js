@@ -51,6 +51,8 @@ const ACOES = Object.freeze([
   { metodo: 'POST', caminho: '/api/rodizio/ura/regra-do-fixo', servico: 'rodizio', destino: '/ura/regra-do-fixo', nome: 'ligar a regra do fixo (elegíveis na URA de vez)' },
   { metodo: 'DELETE', caminho: '/api/rodizio/ura/regra-do-fixo', servico: 'rodizio', destino: '/ura/regra-do-fixo', nome: 'desligar a regra do fixo (volta a regra do ocioso)' },
   { metodo: 'POST', caminho: '/api/rodizio/robos/teto-do-mapa', servico: 'robos', destino: '/robos/teto-do-mapa', nome: 'ligar o teto do mapa nos robôs' },
+  { metodo: 'POST', caminho: '/api/rodizio/robos/bloquear-desligamento', servico: 'robos', destino: '/robos/bloquear-desligamento', nome: 'bloquear o desligamento de robôs em atendimento' },
+  { metodo: 'DELETE', caminho: '/api/rodizio/robos/bloquear-desligamento', servico: 'robos', destino: '/robos/bloquear-desligamento', nome: 'liberar o desligamento de robôs em atendimento' },
   { metodo: 'DELETE', caminho: '/api/rodizio/robos/teto-do-mapa', servico: 'robos', destino: '/robos/teto-do-mapa', nome: 'desligar o teto do mapa nos robôs' },
   { metodo: 'POST', caminho: '/api/rodizio/ura/cheia', servico: 'rodizio', destino: '/ura/cheia', nome: 'ligar a URA cheia' },
   { metodo: 'DELETE', caminho: '/api/rodizio/ura/cheia', servico: 'rodizio', destino: '/ura/cheia', nome: 'desligar a URA cheia' },
@@ -75,7 +77,7 @@ const NOMES = Object.freeze({
 });
 
 /** [NOVO] Do /health do benura-robos, o que a tela lê no do rodízio (assim ela não muda). */
-const CAMPOS_DOS_ROBOS = ['robos', 'tetoDoMapa', 'panico', 'ajusteRobos', 'ultimoLivreSaindo', 'gruposRobos', 'gruposRobosDisponiveis', 'grupoRobos'];
+const CAMPOS_DOS_ROBOS = ['robos', 'tetoDoMapa', 'bloqueioEmLigacao', 'panico', 'ajusteRobos', 'ultimoLivreSaindo', 'gruposRobos', 'gruposRobosDisponiveis', 'grupoRobos'];
 
 class Servicos {
   /**

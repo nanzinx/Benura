@@ -89,3 +89,21 @@ test('[NOVO] aumentar para no meio quando continuar() diz que não (o último li
   assert.equal(robos.ligados.size, 3, 'os 3 já ligados ficam contados (o próximo ciclo desliga)');
   assert.equal(await robos.aumentar(Object.keys(NOMES), 7, 'teste', { deUmaVez: true, continuar: () => true }), false, 'sem parar: false');
 });
+
+test('[NOVO] bloqueio de desligamento em atendimento: alvo 0 (emergência) não derruba quem está em ligação', async () => {
+  const { robos, chamadas } = montar(['951', '901']);
+  await robos.sincronizar(Object.keys(NOMES));
+  await robos.reduzir(Object.keys(NOMES), 0, 'ninguém livre');
+  assert.equal(chamadas.length, 7, 'sem o bloqueio: derruba todos, inclusive em ligação');
+
+  chamadas.length = 0;
+  await robos.sincronizar(Object.keys(NOMES));
+  robos.bloquearEmLigacao = () => true;
+  await robos.reduzir(Object.keys(NOMES), 0, 'ninguém livre');
+  assert.deepEqual(chamadas.sort(), ['desliga 900', 'desliga 902', 'desliga 903', 'desliga 910', 'desliga 950'], 'em ligação ficam');
+  assert.deepEqual([...robos.ligados].sort(), ['901', '951']);
+
+  chamadas.length = 0;
+  await robos.derrubar(['901', '951'], 'automação desligada');
+  assert.deepEqual(chamadas, [], 'derrubar também respeita o bloqueio');
+});

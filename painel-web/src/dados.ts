@@ -100,6 +100,7 @@ const DESCRICAO: Record<ComandoUra, [string, string]> = {
   'risco/desligar': ['Os robôs desligam quando um cliente de risco estiver em ligação.', 'Cliente de risco: só avisa.'],
   'ura/regra-do-fixo': ['Regra do fixo ligada: os elegíveis do dia ficam na URA de vez.', 'Regra do ocioso de volta: os elegíveis livres demais voltam ao Ativo (os fixos ficam).'],
   'robos/teto-do-mapa': ['Teto do mapa ligado: o automático não passa dele.', 'Teto do mapa desligado: volta a ser só sugestão.'],
+  'robos/bloquear-desligamento': ['Bloqueado: nenhum robô em atendimento é desligado.', 'Desbloqueado: na emergência (ninguém livre), os robôs em atendimento voltam a ser desligados.'],
 };
 
 /** Liga ou desliga um interruptor da URA e já relê a visão. */

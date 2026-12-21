@@ -31,6 +31,8 @@ const { COMPONENTES, componenteAtivo, lerAutomacao, gravarAutomacao, lerSimulaca
 const APPS = COMPONENTES;
 const NOMES = { 'benura-roteador': 'roteador', 'benura-rodizio': 'rodízio', 'benura-robos': 'serviço dos robôs', 'benura-rotinas': 'rotinas' };
 const REPETIR_ROBOS_MS = 5000;
+/** [NOVO] Com o bloqueio de desligamento em atendimento: até quanto esperar os robôs terminarem as ligações. */
+const ESPERA_BLOQUEADO_MS = 15 * 60_000;
 const esperarMs = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 class ControleAutomacao {
@@ -188,8 +190,14 @@ class ControleAutomacao {
         return;
       }
       const ligados = r.corpo?.ligados;
-      if (!ligados || derrubar) {
-        if (ligados) this.avisar(`${ligados} robô(s) continuavam ligados depois de ${Math.round(this.cfg.esperaRobosMs / 1000)} s: confira no painel da Argus.`);
+      // [NOVO] Bloqueio ligado: ninguém em ligação é derrubado; espera mais, até ESPERA_BLOQUEADO_MS.
+      const bloqueado = Boolean(r.corpo?.bloqueioEmLigacao);
+      const esgotou = !bloqueado || this.agora() - inicio >= ESPERA_BLOQUEADO_MS;
+      if (!ligados || (derrubar && esgotou)) {
+        if (ligados) {
+          const espera = Math.round((bloqueado ? ESPERA_BLOQUEADO_MS : this.cfg.esperaRobosMs) / 1000);
+          this.avisar(`${ligados} robô(s) continuavam ligados depois de ${espera} s${bloqueado ? ' (bloqueio de desligamento em atendimento ligado)' : ''}: confira no painel da Argus.`);
+        }
         return;
       }
       this.andamento.etapa = `desligando os robôs: ${ligados} ainda em ligação, terminando a chamada`;

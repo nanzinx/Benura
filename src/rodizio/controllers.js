@@ -156,6 +156,15 @@ function criarRotasDoRodizio({
     }
   }
 
+  /** [NOVO] POST /robos/bloquear-desligamento — robôs em ligação nunca são deslogados; DELETE — como antes. */
+  async function ligarBloqueioEmLigacao() {
+    return { status: 200, corpo: rodizio.definirBloqueioEmLigacao(true) };
+  }
+
+  async function desligarBloqueioEmLigacao() {
+    return { status: 200, corpo: rodizio.definirBloqueioEmLigacao(false) };
+  }
+
   /** [NOVO] POST /robos/teto-do-mapa — o automático respeita o teto do mapa de risco; DELETE — só sugestão. */
   async function ligarTetoDoMapa() {
     return { status: 200, corpo: rodizio.definirTetoDoMapa(true) };
@@ -346,6 +355,8 @@ function criarRotasDoRodizio({
     { metodo: 'POST', caminho: '/ura/regra-do-fixo', handler: ligarRegraDoFixo, protegida: true },
     { metodo: 'DELETE', caminho: '/ura/regra-do-fixo', handler: desligarRegraDoFixo, protegida: true },
     { metodo: 'POST', caminho: '/robos/teto-do-mapa', handler: ligarTetoDoMapa, protegida: true },
+    { metodo: 'POST', caminho: '/robos/bloquear-desligamento', handler: ligarBloqueioEmLigacao, protegida: true },
+    { metodo: 'DELETE', caminho: '/robos/bloquear-desligamento', handler: desligarBloqueioEmLigacao, protegida: true },
     { metodo: 'DELETE', caminho: '/robos/teto-do-mapa', handler: desligarTetoDoMapa, protegida: true },
     { metodo: 'DELETE', caminho: '/ura/passiva', handler: desligarUraPassiva, protegida: true },
     { metodo: 'PUT', caminho: '/ura/status', handler: definirStatusUra, protegida: true },
@@ -377,7 +388,7 @@ function criarRotasDoRodizio({
 }
 
 /** [NOVO] As rotas que são dos robôs (no de pessoas, repassadas ao benura-robos). */
-const DOS_ROBOS = new Set(['/panico', '/robos/teto-do-mapa', '/robos/manual', '/robos/modo', '/robos/grupo', '/robos/transferir-grupo', '/robos/automatico', '/robos/por-livre', '/risco/desligar', '/perfis/risco', '/alertas']);
+const DOS_ROBOS = new Set(['/panico', '/robos/teto-do-mapa', '/robos/bloquear-desligamento', '/robos/manual', '/robos/modo', '/robos/grupo', '/robos/transferir-grupo', '/robos/automatico', '/robos/por-livre', '/risco/desligar', '/perfis/risco', '/alertas']);
 
 /**
  * [NOVO] tudo: todas. robos: só as dos robôs, o encerrar da automação e o /interno/ura. pessoas: todas,

@@ -54,6 +54,8 @@ class ControleRobos {
     this.nomes = new Map();
     /** [NOVO] modo dos robôs agora (o rodízio troca pela escolha do painel) */
     this.modoAtual = () => this.cfg.robosModo;
+    /** [NOVO] botão "Bloquear desligamento de robôs em atendimento" (o rodízio troca) */
+    this.bloquearEmLigacao = () => false;
   }
 
   /** [NOVO] Os ramais na ordem de ligar (a de desligar é a inversa). */
@@ -117,13 +119,24 @@ class ControleRobos {
    * Reduz até `alvo`.
    * - Alvo 0 (ninguém livre na URA): desliga TODOS os robôs conhecidos na hora,
    *   inclusive os em ligação. É a emergência: não há quem receba a derivação.
+   *   [NOVO] Com o bloqueio de desligamento em atendimento ligado, os em ligação ficam até terminar.
    * - Alvo > 0: desliga só os que não estão em ligação. Os que estão falando
    *   continuam contados como ligados e saem num próximo ciclo, ao terminar.
    */
   async reduzir(ramais, alvo, motivo) {
     this.alvo = alvo;
-    if (alvo === 0) return this.desligar(ramais, motivo);
+    if (alvo === 0) return this.derrubar(ramais, motivo);
     return this.reduzirPoupando(alvo, motivo);
+  }
+
+  /**
+   * [NOVO] Desliga todos os indicados, inclusive os em ligação. Com o bloqueio de desligamento em
+   * atendimento ligado, os em ligação (ou sem status) ficam e saem num próximo ciclo, ao terminar.
+   */
+  async derrubar(ramais, motivo) {
+    if (!this.bloquearEmLigacao()) return this.desligar(ramais, motivo);
+    this.alvo = 0;
+    return this.reduzirPoupando(0, `${motivo}; em ligação: bloqueado`, ramais);
   }
 
   /**
@@ -137,9 +150,9 @@ class ControleRobos {
   }
 
   /** Desliga o excesso sobre `alvo`, só entre os robôs que não estão em ligação. */
-  async reduzirPoupando(alvo, motivo) {
+  async reduzirPoupando(alvo, motivo, candidatos = this.ligados) {
     // Do último para o primeiro da ordem: os primeiros da lista são os últimos a sair.
-    const emOrdemDeSaida = this.emOrdem([...(this.ligados || [])]).reverse();
+    const emOrdemDeSaida = this.emOrdem([...(candidatos || [])].map(String)).reverse();
     const ligados = await Promise.all(emOrdemDeSaida.map((r) => this.lerClasse(r)));
     const excesso = ligados.length - alvo;
     if (excesso <= 0) return undefined;
