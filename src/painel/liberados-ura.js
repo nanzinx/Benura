@@ -93,7 +93,9 @@ class LiberadosUra {
   async gerarAgora(diaUra, por) {
     const c = this.config();
     const fixos = lerFixos(c.fixos);
-    const diaVendas = diaAnteriorComOperacao(diaUra, c.diasOperacao);
+    const padrao = diaAnteriorComOperacao(diaUra, c.diasOperacao);
+    // [NOVO] Colaram a esteira de um dia trabalhado mais recente (ex.: sábado): ele é o dia das vendas.
+    const diaVendas = this.fonte.diaAnteriorDaEsteira?.(diaUra, padrao) ?? padrao;
     const base = { diaUra, diaVendas, meta: c.meta, fixos, geradoEm: this.agora().toISOString(), por };
     const lido = await this.fonte.vendasDoDia(diaVendas);
     let registro;

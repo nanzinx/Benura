@@ -116,17 +116,17 @@ export function Esteira() {
         </Cartao>
         <Cartao titulo="Como fazer">
           <ol className="grid list-decimal gap-2 pl-5 text-sm leading-relaxed">
-            <li>Na esteira, filtre <b>Etapa = Andamento</b> e o período por <b>data de cadastro</b>, do <b>dia útil anterior até hoje</b> (na segunda, desde a sexta).</li>
+            <li>Na esteira, filtre <b>Etapa = Andamento</b> e o período por <b>data de cadastro</b>, do <b>último dia trabalhado até hoje</b> (na segunda, desde a sexta; se trabalharam no sábado ou domingo, desde ele).</li>
             <li>Exporte o CSV e arraste para cá (ou escolha o arquivo), <b>ou</b> copie a tabela com o cabeçalho e cole na caixa.</li>
             <li>Clique em <b>Enviar esteira</b>. Durante o dia, cole de novo para atualizar as vendas de hoje.</li>
             <li>Cada colagem substitui os dias que ela contém. <b>Apagar esteiras coladas</b> tira tudo.</li>
-            <li>Com o dia útil anterior colado, ele vale como o <b>dia anterior</b> em tudo (quem fica na URA hoje, meta batida, Liberados da URA), mesmo com o Carrossel no ar. As vendas de <b>hoje</b> seguem do Carrossel.</li>
+            <li>O último dia trabalhado colado (sábado e domingo também) vale como o <b>dia anterior</b> em tudo (quem fica na URA hoje, meta batida, Liberados da URA), mesmo com o Carrossel no ar. As vendas de <b>hoje</b> seguem do Carrossel.</li>
           </ol>
         </Cartao>
       </div>
       {resultado && (
         <Cartao titulo="O que a esteira decidiu" extra={<span>
-          {resultado.vendas} venda(s) de {resultado.diasColados.join(', ')}{resultado.ignoradas ? ` · ${resultado.ignoradas} linha(s) ignorada(s)` : ''} · dia anterior: {resultado.diaAnterior ?? 'não encontrado (cole também o dia útil anterior)'}
+          {resultado.vendas} venda(s) de {resultado.diasColados.join(', ')}{resultado.ignoradas ? ` · ${resultado.ignoradas} linha(s) ignorada(s)` : ''} · dia anterior: {resultado.diaAnterior ?? 'não encontrado (cole também o último dia trabalhado)'}
         </span>} className="animate-entrar">
           <div className="grid gap-6 md:grid-cols-2">
             <Tabela titulo={`Acima da meta no dia anterior (${reais(resultado.metaDiaria)}) → URA`} lista={resultado.acimaDaMeta} vazio="Ninguém passou da meta." />

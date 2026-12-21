@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {
-  lerEsteira, totaisPorDia, rankingDaEsteira, unirDias, resumoDaEsteira, EsteiraInvalidaError,
+  lerEsteira, totaisPorDia, rankingDaEsteira, unirDias, resumoDaEsteira, EsteiraInvalidaError, diaAnteriorRecente,
 } = require('../../src/domain/esteira-manual');
 const { mapearRanking } = require('../../src/integrations/carrossel/carrossel.mapper');
 const { EsteiraManualRepository } = require('../../src/integrations/carrossel/esteira-manual.repository');
@@ -81,14 +81,20 @@ test('rankingDaEsteira: "ontem" é o último dia trabalhado e o mapper real lê 
   assert.deepEqual(mapearRanking(payload, 'hoje', 'vendaGeral').vendedores.map((v) => v.totalVendas), [500]);
 });
 
-test('[NOVO] rankingDaEsteira: venda num feriado ou fim de semana não vira o dia anterior (12/10, Nossa Senhora Aparecida)', () => {
-  const dias = totaisPorDia(lerEsteira(esteiraCsv([
+test('[NOVO] rankingDaEsteira: o dia anterior é o último dia trabalhado colado, mesmo fim de semana ou feriado', () => {
+  const linhas = [
     ['1', '09/10/2026', 'V1', '60.000,00'], // sexta
     ['2', '10/10/2026', 'V2', '1.000,00'], // sábado
     ['3', '12/10/2026', 'V3', '500,00'], // feriado
-  ])).vendas);
-  assert.equal(rankingDaEsteira(dias, HOJE, 'vendaGeral').diaOntem, '09/10/2026');
-  assert.equal(resumoDaEsteira(dias, HOJE, 50_000).diaAnterior, '09/10/2026');
+  ];
+  const dias = totaisPorDia(lerEsteira(esteiraCsv(linhas)).vendas);
+  assert.equal(rankingDaEsteira(dias, HOJE, 'vendaGeral').diaOntem, '12/10/2026');
+  assert.equal(resumoDaEsteira(dias, HOJE, 50_000).diaAnterior, '12/10/2026');
+  const sexta = totaisPorDia(lerEsteira(esteiraCsv(linhas.slice(0, 2))).vendas);
+  assert.equal(resumoDaEsteira(sexta, HOJE, 50_000).diaAnterior, '10/10/2026', 'só sexta e sábado: o sábado');
+  assert.equal(diaAnteriorRecente(sexta, HOJE), '2026-10-10');
+  const velho = totaisPorDia(lerEsteira(esteiraCsv([['1', '08/10/2026', 'V1', '60.000,00']])).vendas);
+  assert.equal(diaAnteriorRecente(velho, HOJE), null, 'antes do dia útil anterior (09/10): não substitui o Carrossel');
 });
 
 test('unirDias: a colagem nova substitui só os dias que contém e guarda os mais recentes', () => {

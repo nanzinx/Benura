@@ -55,11 +55,28 @@ class FonteVendasCarrossel {
     return true;
   }
 
-  /** [NOVO] As vendas do dia na esteira colada hoje (o roteador grava; aqui só lê). */
-  daEsteira(dia) {
+  /** A esteira colada hoje (o roteador grava; aqui só lê), ou null. */
+  esteiraDeHoje() {
     if (!this.arquivoEsteira) return null;
     const { dados } = lerJson(this.arquivoEsteira);
-    if (!dados || dados.coladaNoDia !== dataLocal(this.fuso, this.agora())) return null;
+    return dados && dados.coladaNoDia === dataLocal(this.fuso, this.agora()) ? dados : null;
+  }
+
+  /**
+   * [NOVO] O último dia trabalhado na esteira colada hoje, antes de `diaUra` e não antes de `minimo`
+   * (sábado/domingo também, se colaram esse dia). null = segue o dia de sempre.
+   */
+  diaAnteriorDaEsteira(diaUra, minimo) {
+    const dados = this.esteiraDeHoje();
+    if (!dados || diaUra !== dataLocal(this.fuso, this.agora())) return null;
+    const d = Object.keys(dados.dias || {}).filter((x) => x < diaUra && Object.keys(dados.dias[x] || {}).length).sort().pop();
+    return d && d >= minimo ? d : null;
+  }
+
+  /** [NOVO] As vendas do dia na esteira colada hoje. */
+  daEsteira(dia) {
+    const dados = this.esteiraDeHoje();
+    if (!dados) return null;
     const doDia = dados.dias?.[dia];
     const vendas = Object.values(doDia || {}).map(({ nome, total }) => ({ nome, valor: Math.round(Number(total) * 100) / 100 }));
     if (!vendas.length) return null;

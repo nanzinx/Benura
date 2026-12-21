@@ -4,9 +4,9 @@
  * Não contêm regra de negócio.
  */
 
-const { EsteiraInvalidaError, resumoDaEsteira, formatarDia } = require('../domain/esteira-manual');
+const { EsteiraInvalidaError, resumoDaEsteira, formatarDia, diaAnteriorRecente } = require('../domain/esteira-manual');
 const { PAGINA_MANUAL } = require('./pagina-manual');
-const { ultimoDiaUtilAntes, SEM_EXTRAS } = require('../domain/calendario');
+const { SEM_EXTRAS } = require('../domain/calendario');
 
 /** Esteira com cabeçalho errado é erro de quem colou (422), não do servidor. */
 function esteiraInvalidaComo422(e) {
@@ -29,10 +29,10 @@ function criarControllers({ roteamento, esteira, relogio, metaDiaria, feriadosEx
     const { dias, vendas, ignoradas } = await esteira.colar(texto, hoje);
     const resumo = resumoDaEsteira(esteira.dias(), hoje, metaDiaria, feriadosExtras);
     logger.info(`Esteira colada: ${vendas} venda(s) de ${dias.map(formatarDia).join(', ')}; dia anterior ${resumo.diaAnterior || 'não encontrado'}.`);
-    // [NOVO] Trouxe o dia útil anterior: ele vira o "ontem" (no lugar do Carrossel) e a carga do dia é refeita.
-    const recarregando = dias.includes(ultimoDiaUtilAntes(hoje, feriadosExtras));
+    // [NOVO] Trouxe o último dia trabalhado (sábado/domingo também): ele vira o "ontem" e a carga do dia é refeita.
+    const recarregando = dias.includes(diaAnteriorRecente(esteira.dias(), hoje, feriadosExtras));
     if (recarregando) {
-      logger.info('A esteira trouxe o dia útil anterior: refazendo a carga do dia com ela.');
+      logger.info('A esteira trouxe o último dia trabalhado: refazendo a carga do dia com ela.');
       roteamento.executarCargaInicial().catch((e) => logger.erro(`Recarga após colar a esteira falhou: ${e.message}`));
     }
     return { status: 200, corpo: { diasColados: dias.map(formatarDia), vendas, ignoradas, hoje: formatarDia(hoje), metaDiaria, recarregando, ...resumo } };

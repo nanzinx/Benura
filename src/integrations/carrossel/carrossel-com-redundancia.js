@@ -6,8 +6,8 @@
  * principal: assim que volta, a esteira deixa de ser usada.
  */
 
-const { rankingDaEsteira, ultimoDiaAntes } = require('../../domain/esteira-manual');
-const { deDiaBr, diaUtil, ultimoDiaUtilAntes, SEM_EXTRAS } = require('../../domain/calendario');
+const { rankingDaEsteira, ultimoDiaAntes, diaAnteriorRecente } = require('../../domain/esteira-manual');
+const { deDiaBr, diaUtil, SEM_EXTRAS } = require('../../domain/calendario');
 
 class CarrosselComRedundancia {
   /**
@@ -43,7 +43,7 @@ class CarrosselComRedundancia {
   }
 
   /**
-   * [NOVO] Com uma esteira colada hoje que traz o dia útil anterior, o "ontem" vem sempre dela.
+   * [NOVO] Com uma esteira colada hoje que traz o último dia trabalhado, o "ontem" vem sempre dela.
    * [NOVO] O Carrossel no ar, mas mandando um feriado ou fim de semana como "ontem" (ex.: 02/11): com uma
    * esteira colada hoje, o "ontem" vem dela (o dia útil) e o "hoje" segue do Carrossel, ao vivo. Sem esteira,
    * a resposta segue como veio, e o roteador adia a carga e avisa.
@@ -53,11 +53,10 @@ class CarrosselComRedundancia {
     const dias = this.esteira.dias();
     const hoje = this.relogio.hoje();
     const colada = this.esteira.coladaHoje(hoje);
-    // [NOVO] Esteira colada hoje com o dia útil anterior: ela vale como o "ontem" (o Carrossel erra
-    // nele); o "hoje" segue do Carrossel, ao vivo.
-    const util = ultimoDiaUtilAntes(hoje, this.feriadosExtras);
-    const comDiaUtil = colada && Boolean(dias[util]);
-    if (!comDiaUtil && (!dia || diaUtil(dia, this.feriadosExtras))) return payload;
+    // [NOVO] Esteira colada hoje com o último dia trabalhado (do dia útil anterior até ontem, fim de
+    // semana incluído): ela vale como o "ontem"; o "hoje" segue do Carrossel, ao vivo.
+    const recente = colada && Boolean(diaAnteriorRecente(dias, hoje, this.feriadosExtras));
+    if (!recente && (!dia || diaUtil(dia, this.feriadosExtras))) return payload;
     if (!colada || !ultimoDiaAntes(dias, hoje, this.feriadosExtras)) return payload;
     const daEsteira = rankingDaEsteira(dias, hoje, this.metrica, `em ${this.esteira.coladaEm()}`, this.feriadosExtras);
     const aviso = `${this.esteira.coladaEm()}|${daEsteira.diaOntem}|${payload.diaOntem}`;

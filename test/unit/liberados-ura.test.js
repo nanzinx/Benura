@@ -237,3 +237,19 @@ test('[NOVO] adaptador: a esteira colada hoje com aquele dia vale antes do Carro
   fs.writeFileSync(arquivoEsteira, JSON.stringify({ coladaNoDia: '2026-11-20', dias: { '2026-11-20': { emilly: { nome: 'Emilly Souza', total: 1 } } } }));
   assert.match((await fonte.vendasDoDia('2026-11-20')).origem, /Carrossel/, 'colada noutro dia: não vale');
 });
+
+test('[NOVO] Liberados: esteira colada hoje com o sábado trabalhado → as vendas são do sábado', async () => {
+  const dir = pasta();
+  const arquivoEsteira = path.join(dir, 'esteira.json');
+  const agora = new Date('2026-11-23T11:30:00Z'); // segunda
+  fs.writeFileSync(arquivoEsteira, JSON.stringify({ coladaNoDia: '2026-11-23', coladaEm: '2026-11-23T11:29:00Z',
+    dias: { '2026-11-21': { a: { nome: 'Emilly Souza', total: 60000 } } } }));
+  const fonte = new FonteVendasCarrossel({ carrossel: carrosselFalso({ diaOntem: '20/11/2026', ontem: VENDAS_17 }), arquivo: path.join(dir, 'v.json'),
+    fuso: 'America/Sao_Paulo', logger: loggerNulo, agora: () => agora, arquivoEsteira });
+  assert.equal(fonte.diaAnteriorDaEsteira('2026-11-23', '2026-11-20'), '2026-11-21');
+  assert.equal(fonte.diaAnteriorDaEsteira('2026-11-23', '2026-11-22'), null, 'mais velho que o dia de sempre: não vale');
+  const lib = new LiberadosUra({ fonte, cfg: { arquivo: path.join(dir, 'l.json'), meta: 50000, fixos: '', webhook: {} }, fuso: 'America/Sao_Paulo', logger: loggerNulo, agora: () => agora });
+  const r = await lib.gerar({ diaUra: '2026-11-23' });
+  assert.equal(r.diaVendas, '2026-11-21');
+  assert.deepEqual(r.bateram, ['Emilly Souza']);
+});
