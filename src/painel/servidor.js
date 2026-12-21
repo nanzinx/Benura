@@ -359,6 +359,10 @@ function criarServidorDoPainel({ sessoes, servicos, dados, automacao, cfg, logge
       const resultado = r.status >= 200 && r.status < 300 ? 'ok' : `falhou: ${r.corpo?.erro ?? `HTTP ${r.status}`}`;
       logger.aviso(`Painel: supervisão pediu para ${acao.nome} (${quem}) — ${resultado}.`);
     }
+    // [NOVO] Esteira com o dia útil anterior: os Liberados da URA de hoje são refeitos com ela.
+    if (acao.destino === '/manual' && acao.metodo === 'POST' && r.status === 200 && r.corpo?.recarregando && liberadosUra) {
+      liberadosUra.gerar({ por: `esteira colada (${quem})` }).catch((e) => logger.erro(`Liberados da URA após colar a esteira: ${e.message}`));
+    }
     // [NOVO] 503, não 502: pelo túnel, a Cloudflare troca o 502 pela página dela e o motivo some.
     if (r.status === 0) return { status: 503, corpo: r.corpo };
     return { status: r.status, corpo: r.corpo };

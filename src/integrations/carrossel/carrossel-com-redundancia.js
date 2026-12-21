@@ -7,7 +7,7 @@
  */
 
 const { rankingDaEsteira, ultimoDiaAntes } = require('../../domain/esteira-manual');
-const { deDiaBr, diaUtil, SEM_EXTRAS } = require('../../domain/calendario');
+const { deDiaBr, diaUtil, ultimoDiaUtilAntes, SEM_EXTRAS } = require('../../domain/calendario');
 
 class CarrosselComRedundancia {
   /**
@@ -43,18 +43,30 @@ class CarrosselComRedundancia {
   }
 
   /**
+   * [NOVO] Com uma esteira colada hoje que traz o dia útil anterior, o "ontem" vem sempre dela.
    * [NOVO] O Carrossel no ar, mas mandando um feriado ou fim de semana como "ontem" (ex.: 02/11): com uma
    * esteira colada hoje, o "ontem" vem dela (o dia útil) e o "hoje" segue do Carrossel, ao vivo. Sem esteira,
    * a resposta segue como veio, e o roteador adia a carga e avisa.
    */
   ontemDoDiaUtil(payload) {
     const dia = deDiaBr(payload?.diaOntem);
-    if (!dia || diaUtil(dia, this.feriadosExtras)) return payload;
     const dias = this.esteira.dias();
     const hoje = this.relogio.hoje();
-    if (!this.esteira.coladaHoje(hoje) || !ultimoDiaAntes(dias, hoje, this.feriadosExtras)) return payload;
+    const colada = this.esteira.coladaHoje(hoje);
+    // [NOVO] Esteira colada hoje com o dia útil anterior: ela vale como o "ontem" (o Carrossel erra
+    // nele); o "hoje" segue do Carrossel, ao vivo.
+    const util = ultimoDiaUtilAntes(hoje, this.feriadosExtras);
+    const comDiaUtil = colada && Boolean(dias[util]);
+    if (!comDiaUtil && (!dia || diaUtil(dia, this.feriadosExtras))) return payload;
+    if (!colada || !ultimoDiaAntes(dias, hoje, this.feriadosExtras)) return payload;
     const daEsteira = rankingDaEsteira(dias, hoje, this.metrica, `em ${this.esteira.coladaEm()}`, this.feriadosExtras);
-    this.log.aviso(`O Carrossel mandou ${payload.diaOntem} (não é dia útil) como dia anterior: usando o ${daEsteira.diaOntem} da esteira colada.`);
+    const aviso = `${this.esteira.coladaEm()}|${daEsteira.diaOntem}|${payload.diaOntem}`;
+    if (this.ultimoAvisoOntem !== aviso) {
+      this.ultimoAvisoOntem = aviso;
+      this.log.aviso(dia && !diaUtil(dia, this.feriadosExtras)
+        ? `O Carrossel mandou ${payload.diaOntem} (não é dia útil) como dia anterior: usando o ${daEsteira.diaOntem} da esteira colada.`
+        : `Dia anterior (${daEsteira.diaOntem}) da esteira colada, no lugar do Carrossel (${payload.diaOntem ?? 'sem dia'}); o "hoje" segue do Carrossel.`);
+    }
     return { ...payload, ontem: daEsteira.ontem, diaOntem: daEsteira.diaOntem, ultimaExtracao: `${daEsteira.ultimaExtracao} (dia anterior) · Carrossel ${payload.ultimaExtracao}` };
   }
 

@@ -517,6 +517,8 @@ export interface ResultadoEsteira {
   hoje: string;
   metaDiaria: number;
   diaAnterior: string | null;
+  /** [NOVO] trouxe o dia útil anterior: ele vale como "ontem" e a carga do dia foi refeita */
+  recarregando?: boolean;
   acimaDaMeta: { nome: string; total: number }[];
   vendeuHoje: { nome: string; total: number }[];
 }
