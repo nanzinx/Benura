@@ -233,6 +233,34 @@ test('com o Carrossel fora do ar, a esteira colada faz a carga pela meta e o gat
   assert.deepEqual(movimentos.at(-1), ['2', 'URA']);
 });
 
+test('[NOVO] Carrossel no ar e a esteira colada com o sábado trabalhado: a carga sai com o sábado como dia anterior', async () => {
+  const segunda = '2026-12-21';
+  const relogio = { hoje: () => segunda };
+  const esteira = new EsteiraManualRepository({ arquivo: tmp(), logger: loggerNulo });
+  const noAr = { async buscarRankingVendedores() {
+    return { hoje: [], ontem: [{ nome: 'V2', performance: [{ Equipe: 'GERAL', vendaConcluida: 90_000 }] }], ultimaExtracao: '21/12/2026 08:00:00', diaOntem: '18/12/2026' };
+  } };
+  const client = new CarrosselComRedundancia({ client: noAr, esteira, relogio, metrica: 'vendaConcluida', logger: loggerNulo });
+  const movimentos = [];
+  const diretorio = {
+    atualizar: async () => diretorio,
+    ramalPorNome: (nome) => (/^V\d+$/.test(nome) ? nome.slice(1) : null),
+    vendedoresGerenciados: () => ['1', '2'].map((ramal) => ({ nome: `V${ramal}`, chave: `V${ramal}`, ramal })),
+    listarExcecoesRamal: () => [],
+  };
+  const discadora = { async moverPara(ramal, fila) { movimentos.push([ramal, fila]); return { resultado: Resultado.TRANSFERIDO }; } };
+  const repositorio = { carregar: () => estadoVazio(), salvar: async () => {}, aguardarEscritas: async () => {} };
+  const svc = new RoteamentoService({
+    carrossel: new CarrosselService({ client, metrica: 'vendaConcluida', logger: loggerNulo }),
+    discadora, repositorio, diretorio, relogio, regras: { metaDiaria: 50_000 }, logger: loggerNulo,
+  }).inicializar();
+
+  await esteira.colar(esteiraCsv([['1', '19/12/2026', 'V1', '60.000,00']]), segunda);
+  await svc.executarCargaInicial();
+  assert.equal(svc.resumo().carga.diaAnterior, '19/12/2026');
+  assert.deepEqual(movimentos, [['1', 'URA'], ['2', 'ATIVO']]);
+});
+
 // ───────────── HTTP ─────────────
 
 test('GET /manual devolve a página; POST /manual exige token, aceita esteira grande e resume; DELETE /manual limpa', async (t) => {
