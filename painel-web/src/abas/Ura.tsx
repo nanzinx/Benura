@@ -1,12 +1,12 @@
 /**
  * Aba "URA e robôs": no topo, o rodízio dos robôs ([NOVO] automático, só pânico ou
- * desligados); embaixo, os interruptores (pânico, URA cheia, cliente de risco) em linhas
- * compactas, com a explicação longa em "Como funciona", e os clientes de risco recolhidos.
+ * desligados); embaixo, os interruptores em dois assuntos (robôs e quem fica na URA), cada um com
+ * uma chave liga/desliga, o que vale agora e a explicação longa no ⓘ; e os clientes de risco recolhidos.
  */
 
 import { clsx } from 'clsx';
-import { ArrowRightLeft, Bell, BellRing, Bot, Calculator, PowerOff, Search, ShieldAlert } from 'lucide-react';
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { ArrowRightLeft, Bell, BellRing, Bot, Calculator, Info, LoaderCircle, Lock, PowerOff, Search, ShieldAlert, UsersRound } from 'lucide-react';
+import { useId, useState, type ComponentType, type ReactNode } from 'react';
 import type { ComandoUra } from '../api';
 import { useComandoUra, useGrupoRobos, useModoRobos, useRelatorioPeriodo, useRisco, useTransferirGrupoRobos, useVisao } from '../dados';
 import { pontosDoTeto, tetoSugerido } from '../mapa-risco';
@@ -15,49 +15,115 @@ import { descreverCalculo } from '../calculo-robos';
 import { StatusUra } from '../componentes/StatusUra';
 import { ativarAvisos, avisosAtivos } from '../notificacoes';
 import type { ModoRobos, SaudeRodizio } from '../tipos';
-import { Botao, Cartao, ComoFunciona, Esqueleto, Recolhivel, Selo, Vazio, VerMais, type Tom } from '../ui/base';
+import { Botao, Cartao, ComoFunciona, Esqueleto, Recolhivel, Selo, Vazio, VerMais } from '../ui/base';
 import { Campo, CAMPO, Dialogo } from '../ui/dialogo';
 import { useRetorno } from '../ui/retorno';
 import { semAcesso, usePode } from '../sessao';
 
 interface Confirmar { titulo: string; texto: ReactNode; perigo?: boolean }
 
-interface PropsInterruptor {
-  comando: ComandoUra;
+type Cor = 'ok' | 'alerta' | 'perigo';
+
+/** Cor da chave ligada: verde no normal, âmbar no que muda a regra do dia, vermelho no que desliga robô. */
+const CHAVE: Record<Cor, string> = { ok: 'bg-emerald-600', alerta: 'bg-amber-500', perigo: 'bg-red-600' };
+const TEXTO_LIGADO: Record<Cor, string> = {
+  ok: 'text-emerald-700 dark:text-emerald-300', alerta: 'text-amber-700 dark:text-amber-300', perigo: 'text-red-700 dark:text-red-300',
+};
+
+interface PropsLinha {
   titulo: string;
-  estado: { texto: string; tom: Tom; pulsar?: boolean };
-  /** uma linha: o que ele faz */
+  /** uma linha: o que está valendo agora */
   resumo: ReactNode;
-  /** a explicação longa (em "Como funciona") */
+  /** a explicação longa (no ⓘ) */
   children?: ReactNode;
-  ligar: { texto: string; perigo?: boolean; confirmar?: Confirmar };
-  desligar: { texto: string; confirmar?: Confirmar };
   rodape?: ReactNode;
+  /** à direita: a chave ou um selo */
+  controle?: ReactNode;
 }
 
-/** Um interruptor em cartão compacto: estado, uma linha, os dois botões e o "Como funciona". */
-function Interruptor({ comando, titulo, estado, resumo, children, ligar, desligar, rodape }: PropsInterruptor) {
+/** Uma linha dos controles: título com ⓘ, o que vale agora e o controle à direita. */
+function Linha({ titulo, resumo, children, rodape, controle }: PropsLinha) {
+  const [aberto, setAberto] = useState(false);
+  const id = useId();
+  return (
+    <li className="px-5 py-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1">
+            <h3 className="font-semibold">{titulo}</h3>
+            {children && (
+              <button type="button" onClick={() => setAberto(!aberto)} aria-expanded={aberto} aria-controls={id}
+                aria-label={`Como funciona: ${titulo}`} title="Como funciona"
+                className={clsx('-my-1.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-azul-50 hover:text-azul-600 dark:hover:bg-noite-800 dark:hover:text-azul-300',
+                  aberto ? 'text-azul-600 dark:text-azul-300' : 'text-slate-400')}>
+                <Info className="size-4" aria-hidden />
+              </button>
+            )}
+          </div>
+          <p className="mt-0.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{resumo}</p>
+        </div>
+        {controle && <div className="shrink-0">{controle}</div>}
+      </div>
+      {aberto && (
+        <div id={id} className="mt-3 grid animate-entrar gap-1.5 rounded-lg bg-slate-50 px-3 py-2.5 text-sm leading-relaxed text-slate-700 dark:bg-noite-800/60 dark:text-slate-300">{children}</div>
+      )}
+      {rodape}
+    </li>
+  );
+}
+
+interface PropsInterruptor extends Omit<PropsLinha, 'controle'> {
+  comando: ComandoUra;
+  /** o comando está ligado no BenURA */
+  ligado: boolean;
+  /** a chave mostra o contrário do comando (o comando é "desligar o rodízio de saída") */
+  invertido?: boolean;
+  cor?: Cor;
+  /** confirmações, pelo comando: ao ligar e ao desligar */
+  aoLigar?: Confirmar & { botao: string };
+  aoDesligar?: Confirmar & { botao: string };
+}
+
+/** Um interruptor: a chave à direita mostra como está e troca com um clique. */
+function Interruptor({ comando, ligado, invertido = false, cor = 'ok', aoLigar, aoDesligar, ...linha }: PropsInterruptor) {
   const mutacao = useComandoUra(comando);
   const { confirmar } = useRetorno();
   const bloqueio = usePode('supervisor') ? null : semAcesso('supervisor');
-  const executar = async (ligado: boolean) => {
-    const c = ligado ? ligar.confirmar : desligar.confirmar;
-    if (c && !(await confirmar({ ...c, confirmar: ligado ? ligar.texto : desligar.texto }))) return;
-    mutacao.mutate(ligado);
+  const chave = ligado !== invertido;
+  const trocar = async () => {
+    const c = ligado ? aoDesligar : aoLigar;
+    if (c && !(await confirmar({ titulo: c.titulo, texto: c.texto, perigo: c.perigo, confirmar: c.botao }))) return;
+    mutacao.mutate(!ligado);
   };
-  const alvo = mutacao.isPending ? mutacao.variables : null;
   return (
-    <Cartao titulo={titulo} extra={<Selo tom={estado.tom} pulsar={estado.pulsar}>{estado.texto}</Selo>}>
-      <div className="grid content-start gap-3 text-sm leading-relaxed">
-        <p className="text-slate-600 dark:text-slate-300">{resumo}</p>
-        {children && <ComoFunciona>{children}</ComoFunciona>}
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Botao variante={ligar.perigo ? 'perigo' : 'primario'} carregando={alvo === true} disabled={mutacao.isPending} semAcesso={bloqueio} onClick={() => executar(true)}>{ligar.texto}</Botao>
-        <Botao variante="secundario" carregando={alvo === false} disabled={mutacao.isPending} semAcesso={bloqueio} onClick={() => executar(false)}>{desligar.texto}</Botao>
-      </div>
-      {rodape}
-    </Cartao>
+    <Linha {...linha} controle={(
+      <button type="button" role="switch" aria-checked={chave} aria-label={linha.titulo} aria-busy={mutacao.isPending} disabled={mutacao.isPending || Boolean(bloqueio)}
+        title={bloqueio ?? (chave ? 'Clique para desligar' : 'Clique para ligar')} onClick={trocar}
+        className={clsx('flex min-h-10 flex-col-reverse items-end gap-1 text-xs font-semibold sm:-my-1 sm:flex-row sm:items-center sm:gap-2', bloqueio ? 'cursor-not-allowed opacity-60' : mutacao.isPending ? 'cursor-progress' : 'cursor-pointer')}>
+        <span className={clsx('text-right sm:w-16', chave ? TEXTO_LIGADO[cor] : 'text-slate-500 dark:text-slate-400')}>{chave ? 'Ligado' : 'Desligado'}</span>
+        <span className={clsx('relative inline-flex h-6 w-11 rounded-full transition-colors motion-reduce:transition-none', chave ? CHAVE[cor] : 'bg-slate-300 dark:bg-noite-600')}>
+          <span className={clsx('absolute top-0.5 left-0.5 flex size-5 items-center justify-center rounded-full bg-white text-slate-500 shadow transition-transform motion-reduce:transition-none', chave && 'translate-x-5')}>
+            {mutacao.isPending ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : bloqueio ? <Lock className="size-3" aria-hidden /> : null}
+          </span>
+        </span>
+      </button>
+    )} />
+  );
+}
+
+/** Um assunto (robôs, pessoas), com os seus interruptores um embaixo do outro. */
+function Grupo({ titulo, linha, Icone, children }: { titulo: string; linha: string; Icone: ComponentType<{ className?: string }>; children: ReactNode }) {
+  return (
+    <section className="cartao min-w-0 p-0!">
+      <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-noite-800">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-azul-50 text-azul-600 dark:bg-noite-800 dark:text-azul-300"><Icone className="size-5" /></span>
+        <div className="min-w-0">
+          <h2 className="font-semibold">{titulo}</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{linha}</p>
+        </div>
+      </header>
+      <ul className="divide-y divide-slate-100 dark:divide-noite-800">{children}</ul>
+    </section>
   );
 }
 
@@ -207,7 +273,7 @@ function RodizioRobos({ r }: { r: SaudeRodizio }) {
         <ComoFunciona>
           <p><b>Automático:</b> liga em ordem crescente (OPER VIRTUAL 0/1, 2, 3… e os DTMF no fim) e reduz do último para o primeiro, pulando quem está em ligação. Ficam ligados os robôs por livre × humanos livres na URA. Ninguém livre: desliga todos na hora.</p>
           <p><b>Robôs por livre:</b> sai da taxa real dos últimos 30 min (derivações ÷ minutos de robô ligado) e da espera alvo do status da URA: calma 45 s, normal 90 s, agressiva 120 s. Cada status tem um piso e um teto (calma 20, normal 4 a 10, agressiva 2 a 6); com 1 livre vale o teto. Na calma com 2 livres ou mais, liga todos os robôs. No começo do dia, enquanto mede a taxa, vale o ajuste do dia. Escolher à mão vale até virar o dia.</p>
-          <p><b>Só pânico:</b> como antes — quem liga é a supervisão, pela Argus; o BenURA só desliga nas regras do pânico (cartão abaixo).</p>
+          <p><b>Só pânico:</b> como antes — quem liga é a supervisão, pela Argus; o BenURA só desliga nas regras do pânico (abaixo).</p>
           <p><b>Desligados:</b> para quando os callbacks não param. Os parados desligam na hora, os em ligação ao terminar; se alguém ligar um robô pela Argus, o BenURA desliga de novo. O rodízio dos humanos, o roteador e as rotinas continuam.</p>
           <p><b>Grupos e transferência:</b> o BenURA identifica todos os grupos URA PORT da Argus. Você pode selecionar um grupo específico no menu "Grupo ativo" para focar o controle e o vigia de callbacks apenas nele, ou usar "Mover robôs" para transferir os ramais virtuais de uma URA PORT para outra na Argus com efeito imediato.</p>
         </ComoFunciona>
@@ -368,7 +434,7 @@ function ClientesDeRisco() {
 function BotaoAvisos() {
   const [estado, setEstado] = useState(avisosAtivos() ? 'Som ligado' : '');
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-noite-800">
+    <div className="mt-1 -ml-4 flex flex-wrap items-center gap-2">
       <Botao variante="fantasma" icone={estado ? <BellRing className="size-4" /> : <Bell className="size-4" />} onClick={async () => {
         const r = await ativarAvisos();
         setEstado(`Som ligado · notificações ${r.notificacoes === 'granted' ? 'ligadas' : r.notificacoes === 'sem suporte' ? 'sem suporte neste navegador' : 'bloqueadas no navegador'}`);
@@ -421,89 +487,93 @@ export function Ura() {
         <p className="text-sm text-slate-500 dark:text-slate-400">{SUBTITULO[modo]}</p>
       </div>
       <RodizioRobos r={r} />
-      <div className="mb-5 grid items-start gap-5 lg:grid-cols-3">
-        {modo === 'panico' && p ? (
-          <Interruptor comando="panico" titulo="Pânico dos robôs"
-            estado={p.ativoAgora ? { texto: p.tipo === 'fixo' ? 'reduzindo robôs' : 'desligando robôs', tom: 'perigo', pulsar: true } : p.ligado ? { texto: 'ligado', tom: 'ok' } : { texto: 'desligado', tom: 'neutro' }}
-            resumo="Desliga os robôs quando falta humano livre na URA."
-            ligar={{ texto: 'Ligar pânico', perigo: true }}
-            desligar={{ texto: 'Desligar', confirmar: { titulo: 'Desligar o pânico?', texto: 'O BenURA deixa de desligar os robôs quando a URA fica com poucos livres.' } }}
-            rodape={p.motivo ? <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 dark:bg-red-950/60 dark:text-red-300">Agora: {motivoLegivel(p.motivo)}</p> : undefined}>
+      <div className="mb-5 grid items-start gap-5 lg:grid-cols-2">
+        <Grupo titulo="Robôs" linha="Quando o BenURA pode desligar ou limitar os robôs" Icone={Bot}>
+          {modo === 'panico' && p ? (
+            <Interruptor comando="panico" titulo="Pânico" ligado={p.ligado} cor="ok"
+              resumo={p.ligado ? 'Desliga os robôs quando falta humano livre na URA.' : 'Os robôs seguem ligados mesmo sem humano livre na URA.'}
+              aoDesligar={{ botao: 'Desligar', titulo: 'Desligar o pânico?', texto: 'O BenURA deixa de desligar os robôs quando a URA fica com poucos livres.' }}
+              rodape={p.ativoAgora || p.motivo ? (
+                <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                  {p.ativoAgora ? (p.tipo === 'fixo' ? 'Reduzindo robôs agora' : 'Desligando robôs agora') : 'Agora'}{p.motivo && <>: {motivoLegivel(p.motivo)}</>}
+                </p>
+              ) : undefined}>
             <ul className="grid list-disc gap-1.5 pl-5">
               <li><b>Nenhum livre:</b> desliga todos os robôs na hora, inclusive os em ligação.</li>
               <li><b>1 livre:</b> os robôs seguem até <b>{antesDeSair} s</b> antes de ele sair por ociosidade; aí os parados desligam e os em ligação terminam a chamada.</li>
               <li><b>1 livre fixo</b>: desliga <b>metade</b> dos robôs ligados e de novo a cada <b>{passoFixo} s</b> (fica pelo menos 1). Livre há <b>{fixoOcioso} min</b>, ou com a URA em <b>CALMA</b>, os robôs seguem até ele atender.</li>
             </ul>
-          </Interruptor>
-        ) : (
-          <Cartao titulo="Pânico dos robôs" extra={<Selo tom="neutro">{modo === 'automatico' ? 'embutido no automático' : 'robôs desligados'}</Selo>}>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              {modo === 'automatico'
-                ? 'No automático, a proteção já vem junto: ninguém livre desliga todos na hora; com 1 livre, no máximo o teto de robôs.'
-                : 'Com os robôs desligados pelo painel, o pânico não tem o que fazer.'}
-            </p>
-          </Cartao>
-        )}
-        {r.regraDoFixo && (
-          <Interruptor comando="ura/regra-do-fixo" titulo="Regra do fixo"
-            estado={r.regraDoFixo.ligado ? { texto: `ligada · ${r.regraDoFixo.elegiveisNaUraDeVez} na URA de vez`, tom: 'alerta' } : { texto: 'regra do ocioso (padrão)', tom: 'neutro' }}
-            resumo={r.regraDoFixo.ligado ? 'Os elegíveis do dia ficam na URA de vez, como os fixos.' : 'Os elegíveis seguem a regra do ocioso; só os fixos ficam na URA de vez.'}
-            ligar={{ texto: 'Ligar a regra do fixo', confirmar: { titulo: 'Elegíveis na URA de vez?', texto: 'Todos os elegíveis do dia (meta de ontem ou venda hoje acima da meta) ficam na URA o dia todo: a regra do ocioso não vale para eles, e livres no Ativo sobem sem precisar atender lá.' } }}
-            desligar={{ texto: 'Voltar à regra do ocioso' }}>
-            <p>Desligada (padrão): quem fica livre tempo demais na URA volta ao Ativo e sobe de novo ao atender lá. Os fixos de verdade continuam na URA de vez.</p>
-            <p>Ligada: os elegíveis do dia viram fixos até o fim do dia. Vale na hora e fica até alguém trocar.</p>
-          </Interruptor>
-        )}
-        {r.tetoDoMapa && (
-          <Interruptor comando="robos/teto-do-mapa" titulo="Teto do mapa"
-            estado={r.tetoDoMapa.ligado ? { texto: r.tetoDoMapa.agora != null ? `aplicado · até ${r.tetoDoMapa.agora} agora` : 'aplicado', tom: 'ok' } : { texto: 'só sugestão', tom: 'neutro' }}
-            resumo={r.tetoDoMapa.ligado ? 'O automático não liga mais robôs que o teto do mapa de risco.' : 'O teto do mapa aparece, mas não muda os robôs.'}
-            ligar={{ texto: 'Aplicar o teto do mapa' }}
-            desligar={{ texto: 'Só sugestão' }}>
-            <p>Com os livres de agora, até quantos robôs ficou na meta (1 callback de fila a cada 200 leads) nos últimos 30 dias. Com o teto ligado, o automático para ali, mesmo que a conta por livre dê mais.</p>
+            </Interruptor>
+          ) : (
+            <Linha titulo="Pânico" controle={<Selo tom="neutro">{modo === 'automatico' ? 'já incluído' : 'sem uso'}</Selo>}
+              resumo={modo === 'automatico'
+                ? 'No automático a proteção é sempre ativa: sem ninguém livre, desliga todos; com 1 livre, respeita o teto.'
+                : 'Com os robôs desligados pelo painel, o pânico não tem o que fazer.'} />
+          )}
+          {r.bloqueioEmLigacao && (
+            <Interruptor comando="robos/bloquear-desligamento" titulo="Não derrubar robô em ligação" ligado={r.bloqueioEmLigacao.ligado}
+              resumo={r.bloqueioEmLigacao.ligado ? 'O robô termina a ligação e só então desliga.' : 'Sem ninguém livre na URA, o robô é desligado mesmo no meio da ligação.'}
+              aoLigar={{ botao: 'Não derrubar', titulo: 'Bloquear o desligamento de robôs em atendimento?', texto: 'Na emergência (ninguém livre na URA), no pânico e ao desligar a automação, os robôs em ligação não são mais derrubados: terminam a chamada e saem logo depois. A ligação que chegar nesse meio tempo pode cair no callback.' }}
+              aoDesligar={{ botao: 'Permitir derrubar', perigo: true, titulo: 'Permitir derrubar robô em ligação?', texto: 'Na emergência (ninguém livre na URA), os robôs voltam a ser desligados mesmo no meio de uma ligação.' }}>
+            <p>A Argus avisou que derrubar robô em ligação pode prejudicar a reputação e o desempenho da empresa. Bloqueado, o BenURA nunca desloga um robô que está em atendimento.</p>
+            <p>Os robôs parados continuam saindo na hora. Os em ligação saem no ciclo seguinte ao fim da chamada. Ao desligar a automação, o painel espera até 15 min por eles.</p>
+            </Interruptor>
+          )}
+          {r.tetoDoMapa && (
+            <Interruptor comando="robos/teto-do-mapa" titulo="Teto do mapa" ligado={r.tetoDoMapa.ligado}
+              resumo={r.tetoDoMapa.ligado
+                ? <>O automático não passa do teto do mapa de risco{r.tetoDoMapa.agora != null && <>: <b>até {r.tetoDoMapa.agora} robôs agora</b></>}.</>
+                : 'O teto do mapa aparece só como sugestão e não muda os robôs.'}>
+            <p>Com os livres de agora, até quantos robôs ficou na meta (1 callback de fila a cada 200 leads) nos últimos 30 dias. Ligado, o automático para ali, mesmo que a conta por livre dê mais.</p>
             <p>Sem amostra suficiente, ou com 41+ robôs na meta, não há teto: vale a conta de sempre. Só no modo automático.</p>
             <p>Com 2 ou mais <b>fixos</b> livres, todos livres há 2 min ou mais, o teto não vale: fica a regra de sempre (na calma, todos os robôs). Quem não é fixo não conta: sai da URA pelo ocioso.</p>
             {r.tetoDoMapa.tetos && <p>Tetos agora: {Object.entries(r.tetoDoMapa.tetos).map(([l, t]) => `${l} livre(s): ${t ?? 'sem teto'}`).join(' · ')}.</p>}
-          </Interruptor>
-        )}
-        {r.bloqueioEmLigacao && (
-          <Interruptor comando="robos/bloquear-desligamento" titulo="Bloquear desligamento de robôs em atendimento"
-            estado={r.bloqueioEmLigacao.ligado ? { texto: 'bloqueado', tom: 'ok' } : { texto: 'desbloqueado', tom: 'neutro' }}
-            resumo={r.bloqueioEmLigacao.ligado ? 'Nenhum robô em atendimento é desligado: ele termina a ligação e só então sai.' : 'Na emergência (ninguém livre na URA), os robôs são desligados mesmo em atendimento.'}
-            ligar={{ texto: 'Bloquear', confirmar: { titulo: 'Bloquear o desligamento de robôs em atendimento?', texto: 'Na emergência (ninguém livre na URA), no pânico e ao desligar a automação, os robôs em ligação não são mais derrubados: terminam a chamada e saem logo depois. A ligação que chegar nesse meio tempo pode cair no callback.' } }}
-            desligar={{ texto: 'Desbloquear' }}>
-            <p>A Argus avisou que derrubar robô em ligação pode prejudicar a reputação e o desempenho da empresa. Bloqueado, o BenURA nunca desloga um robô que está em atendimento.</p>
-            <p>Os robôs parados continuam saindo na hora. Os em ligação saem no ciclo seguinte ao fim da chamada. Ao desligar a automação, o painel espera até 15 min por eles.</p>
-          </Interruptor>
-        )}
-        <Interruptor comando="ura/cheia" titulo="URA cheia"
-          estado={cheia?.ligada ? { texto: `ligada desde ${horaCurta(cheia.desde)}`, tom: 'alerta' } : { texto: 'rodízio normal', tom: 'neutro' }}
-          resumo="Quem atender no Ativo sobe para a URA, sem olhar meta ou venda."
-          ligar={{ texto: 'Ligar a URA cheia', confirmar: { titulo: 'Ligar a URA cheia?', texto: 'Qualquer operador do Ativo que atender uma ligação sobe para a URA. Ninguém sobe só por estar no Ativo.' } }}
-          desligar={{ texto: 'Voltar ao normal' }}>
-          <p>A regra do ocioso continua valendo: quem fica livre o tempo todo volta ao Ativo e sobe de novo ao atender lá.</p>
-          <p>Voltar ao normal: só sobe quem é elegível (meta de ontem, venda hoje ou fixo). Vale até desligar ou virar o dia.</p>
-        </Interruptor>
-        {/* [NOVO] junto da URA cheia: desligar o rodízio de saída (ninguém volta ao Ativo sozinho) */}
-        {cheia?.ligada && (
-          <Interruptor comando="ura/cheia/sem-saida" titulo="Rodízio de saída"
-            estado={cheia.semSaida ? { texto: `desligado desde ${horaCurta(cheia.semSaidaDesde ?? cheia.desde)}`, tom: 'alerta' } : { texto: 'ligado (regra do ocioso)', tom: 'ok' }}
-            resumo={cheia.semSaida ? 'Ninguém volta ao Ativo sozinho: quem entrou na URA fica.' : 'Quem fica livre tempo demais volta ao Ativo (regra do ocioso).'}
-            ligar={{ texto: 'Desligar o rodízio de saída', confirmar: { titulo: 'Ninguém sai da URA?', texto: 'Com a URA cheia ligada, quem entrar na URA fica: o BenURA não devolve ninguém ao Ativo (nem pelo ocioso, nem por ficar offline). Mover à mão pelo painel continua valendo.' } }}
-            desligar={{ texto: 'Religar o rodízio de saída' }}>
-            <p>Só existe com a URA cheia ligada. Desligar a URA cheia, ou virar o dia, religa o rodízio de saída.</p>
-          </Interruptor>
-        )}
-        {risco?.ativo && (
-          <Interruptor comando="risco/desligar" titulo="Clientes de risco"
-            estado={risco.desligaRobos?.ligado ? { texto: 'desliga os robôs', tom: 'perigo' } : { texto: 'só avisa', tom: 'ok' }}
-            resumo={`${risco.perfis?.risco ?? 0} cliente(s) de risco entre ${risco.perfis?.clientes ?? 0} com perfil${risco.alertas?.length ? ` · ${risco.alertas.length} em ligação agora` : ''}.`}
-            ligar={{ texto: 'Desligar robôs com cliente de risco', perigo: true }} desligar={{ texto: 'Só avisar' }}
-            rodape={<BotaoAvisos />}>
+            </Interruptor>
+          )}
+          {risco?.ativo && (
+            <Interruptor comando="risco/desligar" titulo="Desligar com cliente de risco" ligado={Boolean(risco.desligaRobos?.ligado)} cor="perigo"
+              resumo={(
+                <>
+                  {risco.desligaRobos?.ligado ? 'Cliente de risco na linha desliga os robôs parados.' : 'Cliente de risco na linha só gera aviso.'}
+                  {risco.alertas?.length ? <b className="block text-amber-700 dark:text-amber-300">{risco.alertas.length} em ligação agora</b> : null}
+                </>
+              )}
+              aoLigar={{ botao: 'Desligar robôs', perigo: true, titulo: 'Desligar robôs com cliente de risco?', texto: 'Sempre que um cliente de risco estiver em ligação, os robôs parados desligam na hora.' }}
+              rodape={<BotaoAvisos />}>
             <p>Cliente que gerou callback ou atende muito o robô nos últimos dias. Quando um robô fala com ele, o aviso aparece no topo, com som e notificação.</p>
+            <p>{(risco.perfis?.risco ?? 0).toLocaleString('pt-BR')} cliente(s) de risco entre {(risco.perfis?.clientes ?? 0).toLocaleString('pt-BR')} com perfil.</p>
             {risco.perfis?.historicoAte && <p>Histórico até {dataBr(risco.perfis.historicoAte)}.</p>}
+            </Interruptor>
+          )}
+        </Grupo>
+        <Grupo titulo="Quem fica na URA" linha="Quem sobe do Ativo e quem volta" Icone={UsersRound}>
+          <Interruptor comando="ura/cheia" titulo="URA cheia" ligado={Boolean(cheia?.ligada)} cor="alerta"
+            resumo={cheia?.ligada
+              ? `Quem atender no Ativo sobe para a URA, sem olhar meta ou venda. Ligada desde ${horaCurta(cheia.desde)}.`
+              : 'Rodízio normal: só sobe quem bateu a meta, vendeu hoje ou é fixo.'}
+            aoLigar={{ botao: 'Ligar a URA cheia', titulo: 'Ligar a URA cheia?', texto: 'Qualquer operador do Ativo que atender uma ligação sobe para a URA. Ninguém sobe só por estar no Ativo.' }}>
+            <p>A regra do ocioso continua valendo: quem fica livre o tempo todo volta ao Ativo e sobe de novo ao atender lá.</p>
+            <p>Desligada: só sobe quem é elegível (meta de ontem, venda hoje ou fixo). Vale até desligar ou virar o dia.</p>
           </Interruptor>
-        )}
+          {/* [NOVO] junto da URA cheia: desligar o rodízio de saída (ninguém volta ao Ativo sozinho) */}
+          {cheia?.ligada && (
+            <Interruptor comando="ura/cheia/sem-saida" titulo="Rodízio de saída" ligado={Boolean(cheia.semSaida)} invertido
+              resumo={cheia.semSaida ? `Ninguém volta ao Ativo sozinho: quem entrou na URA fica. Desligado desde ${horaCurta(cheia.semSaidaDesde ?? cheia.desde)}.` : 'Quem fica livre tempo demais volta ao Ativo (regra do ocioso).'}
+              aoLigar={{ botao: 'Desligar o rodízio de saída', titulo: 'Ninguém sai da URA?', texto: 'Com a URA cheia ligada, quem entrar na URA fica: o BenURA não devolve ninguém ao Ativo (nem pelo ocioso, nem por ficar offline). Mover à mão pelo painel continua valendo.' }}>
+              <p>Só existe com a URA cheia ligada. Desligar a URA cheia, ou virar o dia, religa o rodízio de saída.</p>
+            </Interruptor>
+          )}
+          {r.regraDoFixo && (
+            <Interruptor comando="ura/regra-do-fixo" titulo="Regra do fixo" ligado={r.regraDoFixo.ligado} cor="alerta"
+              resumo={r.regraDoFixo.ligado
+                ? <>Os elegíveis do dia ficam na URA o dia todo, como os fixos: <b>{r.regraDoFixo.elegiveisNaUraDeVez} agora</b>.</>
+                : 'Só os fixos ficam na URA o dia todo. Os elegíveis voltam ao Ativo quando ficam ociosos.'}
+              aoLigar={{ botao: 'Ligar a regra do fixo', titulo: 'Elegíveis na URA de vez?', texto: 'Todos os elegíveis do dia (meta de ontem ou venda hoje acima da meta) ficam na URA o dia todo: a regra do ocioso não vale para eles, e livres no Ativo sobem sem precisar atender lá.' }}>
+            <p>Desligada (padrão): quem fica livre tempo demais na URA volta ao Ativo e sobe de novo ao atender lá. Os fixos de verdade continuam na URA de vez.</p>
+            <p>Ligada: os elegíveis do dia viram fixos até o fim do dia. Vale na hora e fica até alguém trocar.</p>
+            </Interruptor>
+          )}
+        </Grupo>
       </div>
       {risco?.ativo && <ClientesDeRisco />}
     </>

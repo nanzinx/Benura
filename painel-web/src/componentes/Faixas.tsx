@@ -116,7 +116,7 @@ export function Faixas() {
   // Até 3 de uma vez; mais que isso vira uma faixa só.
   if (recentes.length > MAX_FAIXAS_RISCO) {
     faixas.push(<Faixa key="risco-varios" tom="perigo" icone={<PhoneCall className="size-5" />}
-      titulo={`${recentes.length} clientes de risco entraram em ligação agora`} detalhe={`${alertas.length} em ligação no total · veja o cartão Clientes de risco, na aba Robôs`} />);
+      titulo={`${recentes.length} clientes de risco entraram em ligação agora`} detalhe={`${alertas.length} em ligação no total · veja na aba URA e robôs`} />);
   } else {
     for (const a of recentes) {
       faixas.push(<Faixa key={`risco-${a.id}`} tom="perigo" icone={<PhoneCall className="size-5" />}
