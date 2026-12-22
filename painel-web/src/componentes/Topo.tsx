@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { Activity, ChartColumn, ChevronDown, Headset, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Monitor, Moon, Pause, Play, Server, Sun, Upload } from 'lucide-react';
+import { Activity, ChartColumn, ChevronDown, Headset, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Monitor, UsersRound, Moon, Pause, Play, Server, Sun, Upload } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent as EventoDeTecla } from 'react';
 import { useVisao } from '../dados';
 import { falhasDaArgus, saudeDaArgus } from '../saude-argus';
@@ -12,11 +12,12 @@ import { TrocarSenha } from './Usuarios';
 import { aoClicarNaAba, CAMINHOS, NOMES_DAS_ABAS, type Aba } from '../rotas';
 
 export type { Aba };
-/** A ordem é a dos atalhos (1 a 7) e a do menu de abas. */
+/** A ordem é a dos atalhos (1 a 8) e a do menu de abas. */
 export const ABAS: { id: Aba; texto: string; curto: string; Icone: ComponentType<{ className?: string }> }[] = [
   { id: 'visao', texto: NOMES_DAS_ABAS.visao, curto: 'Visão geral', Icone: LayoutDashboard },
   { id: 'relatorios', texto: NOMES_DAS_ABAS.relatorios, curto: 'Relatórios', Icone: ChartColumn },
   { id: 'receptivo', texto: NOMES_DAS_ABAS.receptivo, curto: 'Receptivo', Icone: Headset },
+  { id: 'operadores', texto: NOMES_DAS_ABAS.operadores, curto: 'Operadores', Icone: UsersRound },
   { id: 'ura', texto: NOMES_DAS_ABAS.ura, curto: 'Robôs', Icone: Activity },
   { id: 'esteira', texto: NOMES_DAS_ABAS.esteira, curto: 'Esteira', Icone: Upload },
   { id: 'servicos', texto: NOMES_DAS_ABAS.servicos, curto: 'Serviços', Icone: Server },

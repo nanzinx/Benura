@@ -136,6 +136,7 @@ class RodizioService {
     this.gruposRobosAgora = [];
     /** ramal → { classe, ts, doWebhook } */
     this.statusUra = new Map();
+    this.statusAtivo = new Map(); // [NOVO] tela "Operadores online": último status de quem está no Ativo
     /** ramais cuja última leitura de status falhou (para avisar uma vez só) */
     this.ramaisComFalha = new Set();
     /** [NOVO] ramal → { desde, leituras }: leu "não logado" quem estava logado; ainda não confirmado */
@@ -252,6 +253,7 @@ class RodizioService {
       return;
     }
 
+    this.grupoUraDesc = ura.grupoUsuarioDesc ?? null;
     const naUra = new Set((ura.ramaisOperadores || []).map(String));
     this.esquecerMovidosForaDaUra(naUra);
     this.ramaisUra = new Set([...naUra, ...Object.keys(this.movidos)]);
@@ -453,7 +455,11 @@ class RodizioService {
   async cicloAtivo() {
     if (this.desligandoAutomacao) return;
     // "Alocar Todos no Ativo": ninguém sobe até "Retomar rodízio da URA".
-    if (this.retencao?.ativa) return;
+    if (!this.retencao?.ativa) await this.subirDoAtivo();
+    await this.lerQuadroDoAtivo();
+  }
+
+  async subirDoAtivo() {
     const cheia = this.emUraCheia();
     if (!cheia) await this.elegiveis?.atualizar();
     await this.atualizarDiretorio(); // [NOVO] contas de supervisores (cache; Argus fora: segue sem)
@@ -555,6 +561,7 @@ class RodizioService {
   async verificarOperadorDoAtivo({ ramal, grupo }, { subir = true } = {}) {
     const { classe, status } = await this.lerStatus(ramal);
     if (classe === Classe.ERRO) return undefined;
+    this.guardarStatusDoAtivo(ramal, classe, status);
     if (classe === Classe.OFFLINE) {
       this.atenderamNoAtivo.delete(ramal);
       return undefined;
@@ -576,6 +583,58 @@ class RodizioService {
     if (!subir) return classe === Classe.LIVRE ? { ramal, grupo, classe } : undefined;
     if (deveIrParaUra(classe, this.atenderamNoAtivo.has(ramal))) await this.moverParaUra(ramal, grupo);
     return undefined;
+  }
+
+  // ───────────────────── [NOVO] Tela "Operadores online" (como a da Argus) ─────────────────────
+
+  guardarStatusDoAtivo(ramal, classe, status, agora = Date.now()) {
+    this.statusAtivo ??= new Map();
+    this.statusAtivo.set(String(ramal), { classe, ts: agora, detalhe: status ? this.detalheDoStatus(status, agora) : null });
+  }
+
+  /**
+   * O ciclo do Ativo só lê os elegíveis; para a tela, lê também os outros, no máximo a cada
+   * QUADRO_OPERADORES_MS (0 = desligado). Quem já foi lido neste intervalo não é lido de novo.
+   */
+  async lerQuadroDoAtivo(agora = Date.now()) {
+    const intervalo = this.cfg.quadroOperadoresMs;
+    if (!intervalo || this.papel === 'robos') return;
+    const robos = new Set(this.ramaisRobos.map(String));
+    const noAtivo = new Set(this.gruposAtivos.flatMap((g) => (g.ramaisOperadores || []).map(String))
+      .filter((r) => !robos.has(r) && !this.ramaisUra.has(r)));
+    this.statusAtivo ??= new Map();
+    for (const r of this.statusAtivo.keys()) if (!noAtivo.has(r)) this.statusAtivo.delete(r);
+    const vencidos = [...noAtivo].filter((r) => agora - (this.statusAtivo.get(r)?.ts ?? -Infinity) >= intervalo);
+    await mapearComLimite(vencidos, this.cfg.concorrencia, async (ramal) => {
+      const { classe, status } = await this.lerStatus(ramal);
+      if (classe !== Classe.ERRO) this.guardarStatusDoAtivo(ramal, classe, status);
+    });
+  }
+
+  /**
+   * Quem está logado na URA e nos grupos do Ativo, com o status e o tempo nele (a tela "Operadores
+   * online" da Argus, sem o Digital nem as contas de teste). Só dados do operador.
+   */
+  operadoresOnline() {
+    const robos = new Set(this.ramaisRobos.map(String));
+    const grupoFora = this.cfg.quadroExcluirGrupos ?? /digital|sem supervisor/i;
+    const nomeFora = this.cfg.quadroExcluirNomes ?? /\bteste\b/i;
+    const linha = (ramal, s, local, grupo) => {
+      if (!s || s.classe === Classe.OFFLINE || s.classe === Classe.ERRO) return null;
+      const d = s.detalhe || {};
+      if (robos.has(ramal) || ehOperadorVirtual(d.nome) || nomeFora.test(d.nome || '') || grupoFora.test(grupo || '')) return null;
+      return {
+        ramal, nome: d.nome ?? null, grupo: grupo ?? null, local, classe: s.classe,
+        estado: s.classe === Classe.OUTRO && d.pausa ? d.pausa : d.descricao ?? null,
+        pausa: s.classe === Classe.OUTRO ? d.pausa ?? null : null,
+        desde: desdeDoStatus(s), origem: d.origem ?? null,
+      };
+    };
+    const ura = [...this.ramaisUra].map((r) => linha(r, this.statusUra.get(r), 'ura', this.grupoUraDesc ?? 'RECEPTIVO - URA'));
+    const ativo = this.gruposAtivos.flatMap((g) => (g.ramaisOperadores || []).map(String)
+      .filter((r) => !this.ramaisUra.has(r))
+      .map((r) => linha(r, this.statusAtivo?.get(r), 'ativo', g.grupoUsuarioDesc)));
+    return [...ura, ...ativo].filter(Boolean);
   }
 
   /** @returns {Promise<boolean>} true se transferiu (ou simulou, em DRY_RUN) */
@@ -1402,6 +1461,8 @@ class RodizioService {
       uraAgora: this.uraAgora(),
       // [NOVO] quem está no Ativo agora (o painel oferece "Trazer para a URA")
       noAtivo: this.noAtivoAgora(),
+      // [NOVO] tela "Operadores online"
+      operadoresOnline: this.operadoresOnline(),
       uraCheia: this.uraCheia ? this.uraCheia.resumo() : { ligada: false, desde: null },
       panico: {
         modo: this.emModoPanico(),
