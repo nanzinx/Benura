@@ -42,6 +42,21 @@ export interface OperadorNoAtivo {
   noRodizio?: boolean;
 }
 
+/** [NOVO] tela "Operadores online": URA e grupos do Ativo (sem Digital nem contas de teste) */
+export interface OperadorOnline {
+  ramal: string;
+  nome: string | null;
+  grupo: string | null;
+  local: 'ura' | 'ativo';
+  classe: 'livre' | 'atendimento' | 'outro';
+  /** o texto da Argus: a pausa (Almoço, Banheiro…) ou o status (Livre, Disc. Manual…) */
+  estado: string | null;
+  pausa: string | null;
+  desde: string | null;
+  /** Preditivo ou Manual */
+  origem: string | null;
+}
+
 /** [NOVO] relatório do dia por atendente (só o tempo no grupo da URA) */
 export interface AtendenteDoDia {
   ramal: string;
@@ -160,6 +175,8 @@ export interface SaudeRodizio {
   uraAgora?: OperadorNaUra[];
   /** [NOVO] quem está no Ativo agora */
   noAtivo?: OperadorNoAtivo[];
+  /** [NOVO] tela "Operadores online" */
+  operadoresOnline?: OperadorOnline[];
   fixosPermanentes?: string[];
   /** [NOVO] Grupos de robôs da URA identificados (id, nome, quantidade de robôs) */
   gruposRobos?: Array<{ id: number; nome: string; robos: number }>;

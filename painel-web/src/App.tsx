@@ -10,6 +10,7 @@ import { Visao } from './abas/Visao';
 import { Relatorios } from './abas/Relatorios';
 import { Ura } from './abas/Ura';
 import { Receptivo } from './abas/Receptivo';
+import { Operadores } from './abas/Operadores';
 import { Esteira } from './abas/Esteira';
 import { Servicos } from './abas/Servicos';
 import { Ajuda } from './abas/Ajuda';
@@ -100,6 +101,7 @@ export function App() {
           {aba === 'visao' && <Visao escuro={escuro} />}
           {aba === 'relatorios' && <Relatorios escuro={escuro} />}
           {aba === 'receptivo' && <Receptivo />}
+          {aba === 'operadores' && <Operadores />}
           {aba === 'ura' && <Ura />}
           {aba === 'esteira' && <Esteira />}
           {aba === 'servicos' && <Servicos />}

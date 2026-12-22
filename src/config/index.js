@@ -254,6 +254,9 @@ function carregarConfig(overrides = {}) {
       // de robôs a cada oscilação de status; o webhook de atendimento continua imediato.
       pollAtivoMs: envNum('POLL_ATIVO_MS', 5000),
       pollUraMs: envNum('POLL_URA_MS', 5000),
+      // [NOVO] Tela "Operadores online": de quanto em quanto ler o status de quem está no Ativo e não
+      // é elegível (os elegíveis o ciclo do Ativo já lê). 0 desliga.
+      quadroOperadoresMs: envNum('QUADRO_OPERADORES_MS', 10_000),
       // URA em alerta: com 1 a LIVRES_ALERTA livres, o próximo atendimento pode deixar a URA
       // sem ninguém livre e os robôs ligados. Lê mais rápido até a situação passar
       // (dispensável quando o webhook tipo 1 está configurado, que desliga na hora).
