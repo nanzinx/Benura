@@ -16,7 +16,7 @@ const { AcaoRecusada } = require('./acoes-operador');
  * @param {import('./rodizio.service').RodizioService} deps.rodizio
  * @param {import('../retorno-fila/retorno-fila.service').RetornoFilaService} [deps.retornoFila]
  * @param {{ ultimoCicloUra(): number, ultimoCicloAtivo(): number }} deps.ciclos
- * @param {import('./acoes-operador').AcoesOperador} [deps.acoes] - [NOVO] ações por atendente (aba Receptivo)
+ * @param {import('./acoes-operador').AcoesOperador} [deps.acoes] - [NOVO] ações por atendente (aba Painel ARGUS)
  * @param {object} deps.logger
  */
 function criarRotasDoRodizio({
@@ -216,7 +216,7 @@ function criarRotasDoRodizio({
   }
 
   /**
-   * [NOVO] Ações por atendente (aba Receptivo): pausar, sair da pausa, ficar disponível,
+   * [NOVO] Ações por atendente (aba Painel ARGUS): pausar, sair da pausa, ficar disponível,
    * deslogar, mover Ativo ↔ URA (com trava) e liberar a trava. Ramal no corpo.
    * Pedido inválido → 400; recusa da Argus ou mover que não deu → 409; Argus fora → 502.
    */

@@ -222,9 +222,9 @@ test('painel: exige sessão, leva o token aos serviços e só passa os comandos 
   const fs = require('fs');
   const rotasDoPainel = fs.readFileSync(require('path').join(__dirname, '..', '..', 'painel-web', 'src', 'rotas.ts'), 'utf8');
   const caminhos = [...rotasDoPainel.matchAll(/^\s+\w+: '(\/[a-z]*)',$/gm)].map((m) => m[1]);
-  assert.deepEqual(caminhos, ['/', '/relatorios', '/receptivo', '/operadores', '/robos', '/esteira', '/servicos', '/ajuda'], 'os mesmos caminhos do painel-web/src/rotas.ts');
+  assert.deepEqual(caminhos, ['/', '/relatorios', '/argus', '/robos', '/esteira', '/servicos', '/ajuda'], 'os mesmos caminhos do painel-web/src/rotas.ts');
   const html = await pagina.text();
-  for (const c of caminhos) {
+  for (const c of [...caminhos, '/receptivo', '/operadores']) { // as duas últimas: abas antigas, hoje no Painel ARGUS
     const r = await pedir('GET', c);
     assert.equal(r.status, 200, c);
     assert.equal(await r.text(), html, `${c}: a mesma página`);

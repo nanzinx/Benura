@@ -58,7 +58,9 @@ const PUBLICO = path.join(__dirname, 'publico');
  */
 const regraDeIps = import(pathToFileURL(path.join(__dirname, '..', '..', 'functions', '_middleware.js')).href).catch(() => null);
 /** [NOVO] O endereço de cada aba (sem #) entrega a mesma página. Os mesmos de painel-web/src/rotas.ts (um teste confere). */
-const ROTAS_DA_PAGINA = new Set(['/relatorios', '/receptivo', '/operadores', '/robos', '/esteira', '/servicos', '/ajuda']);
+const ROTAS_DA_PAGINA = new Set(['/relatorios', '/argus', '/robos', '/esteira', '/servicos', '/ajuda']);
+/** Abas que viraram o Painel ARGUS (/argus): os links salvos seguem abrindo. */
+const ROTAS_ANTIGAS = new Set(['/receptivo', '/operadores']);
 const TIPOS = Object.freeze({
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -396,7 +398,7 @@ function criarServidorDoPainel({ sessoes, servicos, dados, automacao, cfg, logge
     if (bloqueio) return bloqueio;
     // Com a página no Pages, pelo túnel só entra a Function (segunda trava, além do Cloudflare Access).
     if (segredoProxy && viaTunel(req) && !pelaFunction(req, segredoProxy)) throw new ErroPainel(403, 'Acesso só pelo painel');
-    const estatico = req.method === 'GET' && (estaticos[pathname] ?? (ROTAS_DA_PAGINA.has(pathname.replace(/\/+$/, '').toLowerCase()) && estaticos['/']));
+    const estatico = req.method === 'GET' && (estaticos[pathname] ?? ([ROTAS_DA_PAGINA, ROTAS_ANTIGAS].some((r) => r.has(pathname.replace(/\/+$/, '').toLowerCase())) && estaticos['/']));
     if (estatico) return { status: 200, bruto: estatico };
     if (req.method === 'GET' && pathname === '/health') return { status: 200, corpo: { status: 'ok', uptime: Math.round(process.uptime()), senhaConfigurada: sessoes.configurada } };
     if (req.method === 'POST' && pathname === '/api/entrar') return entrar(req);

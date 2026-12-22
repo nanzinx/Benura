@@ -34,7 +34,7 @@ const ACOES = Object.freeze([
     metodo: 'POST', caminho: '/api/operadores/retomar-rodizio', servico: 'rodizio', destino: '/operadores/retomar-rodizio',
     nome: 'retomar o rodízio da URA', comQuem: true, limiteBytes: 1024, timeoutMs: 60_000,
   },
-  // [NOVO] ações por atendente na aba Receptivo (ramal no corpo); a lista de pausas é só leitura
+  // [NOVO] ações por atendente na aba Painel ARGUS (ramal no corpo); a lista de pausas é só leitura
   { metodo: 'POST', caminho: '/api/operadores/pausas', servico: 'rodizio', destino: '/operadores/pausas', limiteBytes: 1024, timeoutMs: 15_000 },
   ...[
     ['pausar', 'pausar um atendente'],

@@ -1,5 +1,5 @@
 /**
- * Relatório do dia do pessoal do receptivo (aba Receptivo), visual e interativo:
+ * Relatório do dia do pessoal do receptivo (aba Relatórios), visual e interativo:
  * - números do dia da equipe (atendimentos, ocupação, pausa, estouros);
  * - uma barra por atendente com o dia dele (livre, em atendimento, em pausa, outros),
  *   do tamanho do tempo que ficou na URA, com o valor de cada parte ao passar o mouse;

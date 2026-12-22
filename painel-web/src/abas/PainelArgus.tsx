@@ -1,21 +1,28 @@
 /**
- * [NOVO] Operadores online: a tela da Argus com o Receptivo URA e os grupos do Ativo (sem o Digital
+ * [NOVO] Painel ARGUS (era Operadores online e Receptivo URA): a tela da Argus com o Receptivo URA e os grupos do Ativo (sem o Digital
  * nem as contas de teste). Estado com as cores da Argus, tempo no status correndo a cada segundo,
  * filtros por estado, local e grupo, busca e duas visões: todos juntos (a tabela da Argus, que
  * classifica pela coluna clicada) ou em blocos por grupo.
  */
 
 import { clsx } from 'clsx';
-import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Coffee, Headset, PhoneCall, Search, UserCheck, UsersRound, X } from 'lucide-react';
-import { useEffect, useMemo, useState, type ComponentType } from 'react';
-import { useVisao } from '../dados';
-import { cronometro } from '../formatos';
+import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Headset, Lock, Search, UsersRound, X } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AcoesAtendente } from '../componentes/AcoesAtendente';
+import { AlocarTodosNoAtivo } from '../componentes/AlocarTodosNoAtivo';
+import { Deslogados } from '../componentes/Deslogados';
+import { Pausas } from '../componentes/Pausas';
+import { StatusUra } from '../componentes/StatusUra';
+import { useMetricasHoje, useVisao } from '../dados';
+import { cronometro, horaCurta, limiteDaPausa, segundosDesde } from '../formatos';
 import {
   classificar, contarPorTom, filtrarOperadores, gruposDaLista, NOMES_DOS_TONS, ordenarPorGrupo, origemDaLigacao,
   proximaOrdem, tomDoEstado, type Coluna, type Filtro, type Ordem, type TomDoEstado,
 } from '../operadores-online';
-import type { OperadorOnline } from '../tipos';
-import { Cartao, Esqueleto, Segmentado, Vazio } from '../ui/base';
+import { textoDaSaida } from '../saida-da-ura';
+import type { OperadorNaUra, OperadorOnline } from '../tipos';
+import { Cartao, Esqueleto, Segmentado, Selo, Vazio } from '../ui/base';
+import { DEFINICOES } from './Visao';
 
 function useAgora() {
   const [agora, setAgora] = useState(() => Date.now());
@@ -27,22 +34,22 @@ function useAgora() {
 }
 
 /** Cores de cada estado (as da Argus, em versão clara e escura). */
-const COR: Record<TomDoEstado, { pilula: string; barra: string; ponto: string; cartao: string; Icone: ComponentType<{ className?: string }> }> = {
+const COR: Record<TomDoEstado, { pilula: string; barra: string; ponto: string; cartao: string }> = {
   livre: {
     pilula: 'bg-emerald-100 text-emerald-800 ring-emerald-600/20 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/30',
-    barra: 'bg-emerald-500', ponto: 'bg-emerald-500', cartao: 'text-emerald-600 dark:text-emerald-400', Icone: UserCheck,
+    barra: 'bg-emerald-500', ponto: 'bg-emerald-500', cartao: 'text-emerald-600 dark:text-emerald-400',
   },
   atendimento: {
     pilula: 'bg-rose-100 text-rose-800 ring-rose-600/20 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/30',
-    barra: 'bg-rose-500', ponto: 'bg-rose-500', cartao: 'text-rose-600 dark:text-rose-400', Icone: PhoneCall,
+    barra: 'bg-rose-500', ponto: 'bg-rose-500', cartao: 'text-rose-600 dark:text-rose-400',
   },
   pausa: {
     pilula: 'bg-amber-100 text-amber-900 ring-amber-600/25 dark:bg-amber-400/15 dark:text-amber-300 dark:ring-amber-400/30',
-    barra: 'bg-amber-400', ponto: 'bg-amber-400', cartao: 'text-amber-600 dark:text-amber-400', Icone: Coffee,
+    barra: 'bg-amber-400', ponto: 'bg-amber-400', cartao: 'text-amber-600 dark:text-amber-400',
   },
   outro: {
     pilula: 'bg-lime-100 text-lime-900 ring-lime-700/25 dark:bg-lime-500/15 dark:text-lime-300 dark:ring-lime-400/30',
-    barra: 'bg-lime-600', ponto: 'bg-lime-600', cartao: 'text-lime-700 dark:text-lime-400', Icone: Headset,
+    barra: 'bg-lime-600', ponto: 'bg-lime-600', cartao: 'text-lime-700 dark:text-lime-400',
   },
 };
 
@@ -50,8 +57,6 @@ const TONS: TomDoEstado[] = ['livre', 'atendimento', 'pausa', 'outro'];
 
 const iniciais = (nome: string | null, ramal: string) =>
   (nome ? nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') : ramal.slice(-2));
-
-const segundos = (iso: string | null, agora: number) => (iso ? Math.max(0, (agora - new Date(iso).getTime()) / 1000) : null);
 
 function Estado({ o }: { o: OperadorOnline }) {
   const tom = tomDoEstado(o);
@@ -90,71 +95,119 @@ function Avatar({ o }: { o: OperadorOnline }) {
 
 /** Tempo no status: correndo, e mais forte quando passa de 10 min (pausa longa, ligação longa). */
 function Tempo({ o, agora }: { o: OperadorOnline; agora: number }) {
-  const s = segundos(o.desde, agora);
+  const s = segundosDesde(o.desde, agora);
   if (s == null) return <span className="text-slate-400">—</span>;
   const longo = s >= 600 && tomDoEstado(o) !== 'livre';
   return <span className={clsx('font-mono text-sm tabular-nums', longo ? 'font-bold text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200')}>{cronometro(s)}</span>;
 }
 
-function Contador({ tom, valor, ativo, aoClicar }: { tom: TomDoEstado; valor: number; ativo: boolean; aoClicar: () => void }) {
-  const { Icone, cartao } = COR[tom];
+/** Um estado do resumo: a cor, quantos e o nome. Clicar filtra a lista. */
+function Contador({ tom, valor, alerta, ativo, apagado, aoClicar }: { tom: TomDoEstado; valor: number; alerta?: string; ativo: boolean; apagado: boolean; aoClicar: () => void }) {
   return (
     <button
       type="button"
       aria-pressed={ativo}
+      title={ativo ? 'Mostrar todos' : `Ver só: ${NOMES_DOS_TONS[tom].toLowerCase()}`}
       onClick={aoClicar}
-      className={clsx('cartao group cursor-pointer p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md',
-        ativo && 'ring-2 ring-azul-500 dark:ring-azul-400')}
+      className={clsx('flex min-w-0 cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-noite-800',
+        ativo && 'bg-azul-50 ring-1 ring-azul-300 dark:bg-noite-800 dark:ring-azul-400', apagado && 'opacity-50')}
     >
-      <div className="flex items-center justify-between">
-        <span className="rotulo">{NOMES_DOS_TONS[tom]}</span>
-        <Icone className={clsx('size-4', cartao)} aria-hidden />
-      </div>
-      <div className={clsx('mt-1 text-3xl font-bold tabular-nums', cartao)}>{valor}</div>
+      <span className={clsx('text-3xl leading-none font-bold tabular-nums', valor ? COR[tom].cartao : 'text-slate-300 dark:text-noite-600')}>{valor}</span>
+      <span className="min-w-0 text-sm leading-tight font-medium text-slate-600 dark:text-slate-300">
+        {NOMES_DOS_TONS[tom]}
+        {alerta && <span className="block text-xs font-semibold text-red-700 dark:text-red-300">{alerta}</span>}
+      </span>
     </button>
   );
 }
 
-/** Barra com a proporção de cada estado no grupo. */
-function BarraDoGrupo({ lista }: { lista: OperadorOnline[] }) {
+/** Barra com a proporção de cada estado. */
+function BarraDeEstados({ lista, className = 'w-24' }: { lista: OperadorOnline[]; className?: string }) {
   const c = contarPorTom(lista);
   const total = lista.length || 1;
   return (
-    <div className="flex h-1.5 w-24 overflow-hidden rounded-full bg-slate-100 dark:bg-noite-800" aria-hidden>
+    <div className={clsx('flex h-1.5 gap-px overflow-hidden rounded-full bg-slate-100 dark:bg-noite-800', className)} aria-hidden>
       {TONS.map((t) => c[t] ? <span key={t} className={COR[t].barra} style={{ width: `${(c[t] / total) * 100}%` }} /> : null)}
     </div>
   );
 }
 
-function Linha({ o, agora }: { o: OperadorOnline; agora: number }) {
+/** Menu ⋮ de cada pessoa: trazer para a URA, mandar para o Ativo, pausar, deslogar… */
+function Acoes({ o }: { o: OperadorOnline }) {
+  return <AcoesAtendente a={{ ramal: o.ramal, nome: o.nome, onde: o.local, classe: o.classe, pausa: o.pausa, travado: o.travado, noRodizio: o.noRodizio }} />;
+}
+
+/** Fixo e travado à mão. */
+function Marcas({ o }: { o: OperadorOnline }) {
+  return (
+    <>
+      {o.fixo && <span className="ml-2 rounded-md bg-amarelo-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Fixo</span>}
+      {o.travado && (
+        <span title={`Travado ${o.travado === 'ura' ? 'na URA' : 'no Ativo'} à mão: o rodízio não mexe até liberar`}
+          className="ml-2 inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-noite-800 dark:text-slate-200">
+          <Lock className="size-3" aria-hidden />Travado
+        </span>
+      )}
+    </>
+  );
+}
+
+type NaUra = Map<string, OperadorNaUra>;
+
+/** Embaixo do estado de cada livre na URA: quanto falta para voltar ao Ativo, ou por que não volta. */
+function Saida({ o, naUra, agora }: { o: OperadorOnline; naUra: NaUra; agora: number }) {
+  const u = o.local === 'ura' && o.classe === 'livre' ? naUra.get(o.ramal) : undefined;
+  const saida = u && textoDaSaida(u.saida, u.livreDesde, agora);
+  if (!saida) return null;
+  return (
+    <span title={saida.dica} className={clsx('mt-0.5 block cursor-help text-xs font-medium tabular-nums',
+      saida.tom === 'alerta' ? 'text-amber-700 dark:text-amber-300' : saida.tom === 'info' ? 'text-azul-700 dark:text-azul-300' : 'text-slate-500 dark:text-slate-400')}>
+      {saida.texto}
+    </span>
+  );
+}
+
+/** Um número da URA, na linha de baixo do resumo. */
+function Numero({ valor, texto, dica }: { valor: ReactNode; texto: string; dica: string }) {
+  return (
+    <span title={dica} className="cursor-help whitespace-nowrap">
+      <b className="font-semibold text-slate-800 tabular-nums dark:text-slate-100">{valor}</b> {texto}
+    </span>
+  );
+}
+
+function Linha({ o, agora, naUra }: { o: OperadorOnline; agora: number; naUra: NaUra }) {
   const tom = tomDoEstado(o);
   return (
-    <li className="relative grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-slate-50 sm:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_90px_100px] dark:hover:bg-noite-800/60">
+    <li className="relative grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-slate-50 sm:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_90px_100px_36px] dark:hover:bg-noite-800/60">
       <span className={clsx('absolute inset-y-2 left-0 w-1 rounded-r', COR[tom].barra)} aria-hidden />
       <div className="col-span-2 flex min-w-0 items-center gap-3 sm:col-span-1">
         <Avatar o={o} />
         <div className="min-w-0">
-          <div className="truncate font-semibold">{o.nome ?? `Ramal ${o.ramal}`}</div>
+          <div className="truncate font-semibold">{o.nome ?? `Ramal ${o.ramal}`}<Marcas o={o} /></div>
           <div className="truncate text-xs text-slate-500 dark:text-slate-400">
             Ramal {o.ramal}
           </div>
         </div>
       </div>
-      <div className="row-start-1 col-start-3 text-right sm:hidden"><Tempo o={o} agora={agora} /></div>
       <div className="col-span-3 flex min-w-0 items-center justify-between gap-2 sm:col-span-1 sm:block">
-        <Estado o={o} />
+        <div className="min-w-0"><Estado o={o} /><Saida o={o} naUra={naUra} agora={agora} /></div>
         <span className="sm:hidden"><Origem o={o} /></span>
       </div>
       <div className="hidden sm:block"><Tempo o={o} agora={agora} /></div>
       <div className="hidden sm:block"><Origem o={o} /></div>
+      <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 sm:col-start-auto sm:row-start-auto">
+        <span className="sm:hidden"><Tempo o={o} agora={agora} /></span>
+        <Acoes o={o} />
+      </div>
     </li>
   );
 }
 
 function Cabecalho() {
   return (
-    <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_90px_100px] gap-x-3 border-b border-slate-200 px-4 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:grid dark:border-noite-700 dark:text-slate-400">
-      <span>Operador</span><span>Estado</span><span>Tempo</span><span>Origem</span>
+    <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_90px_100px_36px] gap-x-3 border-b border-slate-200 px-4 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:grid dark:border-noite-700 dark:text-slate-400">
+      <span>Operador</span><span>Estado</span><span>Tempo</span><span>Origem</span><span className="sr-only">Ações</span>
     </div>
   );
 }
@@ -162,13 +215,13 @@ function Cabecalho() {
 const COLUNAS: { id: Exclude<Coluna, 'argus'>; texto: string; classe: string }[] = [
   { id: 'nome', texto: 'Operador', classe: '' },
   { id: 'grupo', texto: 'Grupo', classe: 'hidden w-56 md:table-cell' },
-  { id: 'estado', texto: 'Estado', classe: 'w-32 sm:w-52' },
-  { id: 'tempo', texto: 'Tempo', classe: 'w-24 sm:w-28' },
+  { id: 'estado', texto: 'Estado', classe: 'w-30 sm:w-52' },
+  { id: 'tempo', texto: 'Tempo', classe: 'w-18 sm:w-28' },
   { id: 'origem', texto: 'Origem', classe: 'hidden w-32 md:table-cell' },
 ];
 
 /** Todos juntos, como na Argus. Clicar no cabeçalho classifica por ele. */
-function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline[]; agora: number; ordem: Ordem; aoOrdenar: (c: Coluna) => void }) {
+function TabelaUnica({ itens, agora, naUra, ordem, aoOrdenar }: { itens: OperadorOnline[]; agora: number; naUra: NaUra; ordem: Ordem; aoOrdenar: (c: Coluna) => void }) {
   return (
     <table className="w-full table-fixed border-collapse text-sm">
       <thead>
@@ -181,14 +234,15 @@ function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline
             return (
               <th key={c.id} scope="col" aria-sort={ativa ? (desce ? 'descending' : 'ascending') : undefined} className={clsx('p-0 text-left', c.classe)}>
                 <button type="button" onClick={() => aoOrdenar(c.id)}
-                  className={clsx('flex w-full cursor-pointer items-center gap-1.5 px-3 py-2.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-noite-800',
+                  className={clsx('flex w-full cursor-pointer items-center gap-1.5 py-2.5 pr-1 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-noite-800', c.id === 'nome' ? 'pl-4' : 'pl-1 sm:pl-3',
                     ativa ? 'text-azul-700 dark:text-azul-300' : 'text-slate-600 dark:text-slate-300')}>
                   <span className="truncate">{c.texto}</span>
-                  <Seta className={clsx('size-3.5 shrink-0', !ativa && 'opacity-40')} aria-hidden />
+                  <Seta className={clsx('size-3.5 shrink-0', !ativa && 'hidden opacity-40 sm:block')} aria-hidden />
                 </button>
               </th>
             );
           })}
+          <th scope="col" className="w-10 sm:w-14"><span className="sr-only">Ações</span></th>
         </tr>
       </thead>
       <tbody>
@@ -199,7 +253,7 @@ function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline
               <div className="flex items-center gap-3">
                 <span className="hidden sm:block"><Avatar o={o} /></span>
                 <div className="min-w-0">
-                  <div className="font-semibold break-words sm:truncate">{o.nome ?? `Ramal ${o.ramal}`}</div>
+                  <div className="font-semibold break-words sm:truncate">{o.nome ?? `Ramal ${o.ramal}`}<Marcas o={o} /></div>
                   <div className="truncate text-xs text-slate-500 dark:text-slate-400">
                     <span className="md:hidden">{o.grupo}</span><span className="hidden md:inline">Ramal {o.ramal}</span>
                   </div>
@@ -207,9 +261,10 @@ function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline
               </div>
             </td>
             <td className="hidden truncate px-3 py-3 text-slate-600 md:table-cell dark:text-slate-300">{o.grupo ?? '—'}</td>
-            <td className="px-1 py-3 sm:px-3"><Estado o={o} /></td>
-            <td className="px-3 py-3 whitespace-nowrap"><Tempo o={o} agora={agora} /></td>
+            <td className="px-1 py-3 sm:px-3"><Estado o={o} /><Saida o={o} naUra={naUra} agora={agora} /></td>
+            <td className="px-1 py-3 whitespace-nowrap sm:px-3"><Tempo o={o} agora={agora} /></td>
             <td className="hidden px-3 py-3 md:table-cell"><Origem o={o} /></td>
+            <td className="py-1 pr-1 text-right sm:pr-3"><Acoes o={o} /></td>
           </tr>
         ))}
       </tbody>
@@ -217,13 +272,16 @@ function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline
   );
 }
 
-export function Operadores() {
+export function PainelArgus() {
   const { data: v } = useVisao();
+  const { data: m } = useMetricasHoje();
   const agora = useAgora();
   const [filtro, setFiltro] = useState<Filtro>({ busca: '', tom: null, local: 'todos', grupo: null });
   const [visao, setVisao] = useState<'juntos' | 'grupo'>('juntos');
   const [ordem, setOrdem] = useState<Ordem>({ coluna: 'argus', inverso: false });
-  const todos = v?.servicos.rodizio.dados?.operadoresOnline;
+  const r = v?.servicos.rodizio.dados;
+  const todos = r?.operadoresOnline;
+  const naUra: NaUra = useMemo(() => new Map((r?.uraAgora ?? []).map((u) => [u.ramal, u])), [r]);
   const lista = useMemo(() => todos ?? [], [todos]);
   const contagem = useMemo(() => contarPorTom(filtrarOperadores(lista, { ...filtro, tom: null })), [lista, filtro]);
   const visiveis = useMemo(() => {
@@ -234,7 +292,16 @@ export function Operadores() {
   const porGrupo = useMemo(() => gruposDaLista(visiveis).map((g) => ({ ...g, itens: visiveis.filter((o) => (o.grupo ?? '—') === g.grupo) })), [visiveis]);
 
   if (!v) return <Esqueleto className="h-96 w-full" />;
-  if (!todos) return <Vazio>O rodízio ainda não mandou a lista de operadores (ele precisa estar rodando e atualizado).</Vazio>;
+  if (!r || !todos) {
+    return <Cartao titulo="Painel ARGUS"><Vazio>O rodízio não está respondendo (ou a automação está desligada). Veja a aba Serviços.</Vazio></Cartao>;
+  }
+
+  const estourando = lista.filter((o) => {
+    const limite = limiteDaPausa(o.pausa, r.pausasLimitesMin);
+    return limite != null && (segundosDesde(o.desde, agora) ?? 0) > limite * 60;
+  }).length;
+  const espera = r.termometro?.esperaSeg ?? m?.esperaLivresSeg ?? null;
+  const logadosNaUra = lista.filter((o) => o.local === 'ura');
 
   const mudar = (p: Partial<Filtro>) => setFiltro((f) => ({ ...f, ...p }));
   const temFiltro = filtro.busca || filtro.tom || filtro.local !== 'todos' || filtro.grupo;
@@ -243,21 +310,43 @@ export function Operadores() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold"><UsersRound className="size-5 text-azul-600 dark:text-azul-400" aria-hidden />Operadores online</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight">Painel ARGUS</h1>
+            <StatusUra />
+            {r.retencaoAtivo?.ativa && (
+              <Selo tom="alerta">Todos no Ativo desde {horaCurta(r.retencaoAtivo.desde)}{r.retencaoAtivo.por ? ` · ${r.retencaoAtivo.por}` : ''}</Selo>
+            )}
+          </div>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Receptivo URA e grupos do Ativo, ao vivo · <b className="tabular-nums text-slate-700 dark:text-slate-200">{lista.length}</b> logado(s)
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-          <Clock className="size-3.5" aria-hidden />O tempo é o mesmo da tela da Argus (tempo no status)
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <Clock className="size-3.5" aria-hidden />O tempo é o mesmo da tela da Argus (tempo no status)
+          </span>
+          <AlocarTodosNoAtivo r={r} />
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {TONS.map((t) => (
-          <Contador key={t} tom={t} valor={contagem[t]} ativo={filtro.tom === t} aoClicar={() => mudar({ tom: filtro.tom === t ? null : t })} />
-        ))}
-      </div>
+      <section aria-label="Resumo" className="cartao p-0!">
+        <div className="px-5 pt-4"><BarraDeEstados lista={lista} className="w-full" /></div>
+        <div className="grid grid-cols-2 gap-1 p-2 lg:grid-cols-4">
+          {TONS.map((t) => (
+            <Contador key={t} tom={t} valor={contagem[t]} ativo={filtro.tom === t} apagado={filtro.tom != null && filtro.tom !== t}
+              alerta={t === 'pausa' && estourando ? `${estourando} acima do limite` : undefined}
+              aoClicar={() => mudar({ tom: filtro.tom === t ? null : t })} />
+          ))}
+        </div>
+        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-slate-100 px-5 py-2.5 text-sm text-slate-500 dark:border-noite-800 dark:text-slate-400">
+          <Numero valor={logadosNaUra.length} texto="na URA" dica={`Pessoas logadas na URA agora, ${logadosNaUra.filter((o) => o.fixo).length} fixa(s).`} />
+          {espera != null && <Numero valor={`${espera} s`} texto="de espera por ligação"
+            dica="Quanto, em média, quem está livre na URA espera por uma ligação (últimos 5 min). É o que move o status automático da URA." />}
+          <Numero valor={m?.leadsDerivadosHoje ?? '–'} texto="leads hoje"
+            dica={`${DEFINICOES.leads}${m?.filaClienteMediaSeg != null ? ` O cliente esperou ${m.filaClienteMediaSeg} s na fila, em média.` : ''}`} />
+          <Numero valor={m?.transbordosHoje ?? '–'} texto="callbacks hoje" dica="Transbordos: o cliente pediu um humano, esperou na fila e desistiu ou estourou o tempo." />
+        </p>
+      </section>
 
       <Cartao className="p-0!">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between dark:border-noite-700">
@@ -314,7 +403,7 @@ export function Operadores() {
           {!visiveis.length ? (
             <div className="p-4"><Vazio>{lista.length ? 'Ninguém com esse filtro.' : 'Ninguém logado na URA nem no Ativo agora.'}</Vazio></div>
           ) : visao === 'juntos' ? (
-            <TabelaUnica itens={visiveis} agora={agora} ordem={ordem} aoOrdenar={(c) => setOrdem((o) => proximaOrdem(o, c))} />
+            <TabelaUnica itens={visiveis} agora={agora} naUra={naUra} ordem={ordem} aoOrdenar={(c) => setOrdem((o) => proximaOrdem(o, c))} />
           ) : (
             porGrupo.map((g) => (
               <section key={g.grupo} className="pt-2">
@@ -324,17 +413,22 @@ export function Operadores() {
                     {g.grupo}
                     <span className="font-normal text-slate-500 tabular-nums dark:text-slate-400">({g.itens.length})</span>
                   </h2>
-                  <BarraDoGrupo lista={g.itens} />
+                  <BarraDeEstados lista={g.itens} />
                 </header>
                 <div className="pt-2"><Cabecalho /></div>
                 <ul className="divide-y divide-slate-100 dark:divide-noite-800">
-                  {g.itens.map((o) => <Linha key={o.ramal} o={o} agora={agora} />)}
+                  {g.itens.map((o) => <Linha key={o.ramal} o={o} agora={agora} naUra={naUra} />)}
                 </ul>
               </section>
             ))
           )}
         </div>
       </Cartao>
+
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Pausas r={r} agora={agora} />
+        <Deslogados lista={r.operadoresDeslogados ?? []} />
+      </div>
     </div>
   );
 }

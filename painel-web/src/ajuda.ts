@@ -72,9 +72,21 @@ export const SECOES_DA_AJUDA: SecaoDaAjuda[] = [
     ],
   },
   {
+    id: 'painel-argus',
+    titulo: 'Painel ARGUS (operadores online)',
+    onde: 'Aba Painel ARGUS',
+    itens: [
+      'Todos os logados na URA e nos grupos do Ativo, na ordem da Argus: livres, em atendimento, discagem manual e pausas, com quem está há mais tempo primeiro. O Digital e as contas de teste ficam de fora.',
+      'Clique no título de uma coluna para classificar por ela, e nos contadores do topo para ver só os livres, em atendimento ou em pausa. "Por grupo" separa por equipe.',
+      'Pausas: quem está em pausa agora, na URA ou no Ativo, com o limite de cada tipo. Em vermelho, quem passou do limite.',
+      'Deslogados: quem ainda não entrou, para mudar de grupo ou liberar a trava antes.',
+      'O status do Ativo é lido a cada 10 segundos. O relatório do dia por atendente fica na aba Relatórios.',
+    ],
+  },
+  {
     id: 'todos-no-ativo',
     titulo: 'Alocar todos no Ativo e Retomar rodízio',
-    onde: 'Aba Receptivo',
+    onde: 'Painel ARGUS',
     itens: [
       '"Alocar todos no Ativo" tira da URA todos os humanos que não são fixos e pausa o rodízio: ninguém sobe para a URA, nem quem vender.',
       'A pausa vale até alguém clicar em "Retomar rodízio da URA", mesmo de um dia para o outro. Uma faixa no topo avisa.',
@@ -84,7 +96,7 @@ export const SECOES_DA_AJUDA: SecaoDaAjuda[] = [
   {
     id: 'atendente',
     titulo: 'Ações por atendente',
-    onde: 'Aba Receptivo → menu ⋮ de cada atendente',
+    onde: 'Painel ARGUS → menu ⋮ de cada atendente',
     itens: [
       'Pausar (os tipos vêm da Argus), Sair da pausa, Ficar disponível e Deslogar (pede confirmação).',
       'Mandar para o Ativo ou Trazer para a URA. Quem é movido à mão fica travado onde foi posto até "Liberar para o rodízio" ou até virar o dia. Com "(no rodízio)" não tem trava: o rodízio segue mexendo nele (ocioso volta ao Ativo, atende lá e sobe de novo), e até virar o dia ele conta como elegível; se for fixo, nesse dia segue o rodízio como os demais.',

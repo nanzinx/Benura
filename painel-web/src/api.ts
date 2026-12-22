@@ -90,7 +90,7 @@ export const api = {
   gerarLiberados: (data: string) => pedir<ResumoLiberados>('POST', '/api/liberados-ura/gerar', { data }),
   configLiberados: (c: { meta?: number; fixos?: string; horario?: string; data?: string }) => pedir<ResumoLiberados>('PUT', '/api/liberados-ura/config', c),
   enviarLiberados: (data: string) => pedir<{ ok: boolean; erro: string | null }>('POST', '/api/liberados-ura/enviar', { data }),
-  // [NOVO] ações por atendente (aba Receptivo)
+  // [NOVO] ações por atendente (Painel ARGUS)
   pausasDisponiveis: (ramal: string) => pedir<{ pausas: PausaDaArgus[] }>('POST', '/api/operadores/pausas', { ramal }),
   acaoOperador: (pedido: PedidoAcao) => {
     const { acao, ...corpo } = pedido;

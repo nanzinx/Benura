@@ -133,7 +133,7 @@ export function Faixas() {
     const ret = r.retencaoAtivo;
     faixas.push(<Faixa key="retencao" tom="alerta" icone={<Pause className="size-5" />}
       titulo={`Rodízio pausado: todos no Ativo desde ${horaCurta(ret.desde)}${ret.por ? ` (${ret.por})` : ''}`}
-      detalhe='Ninguém sobe para a URA (nem quem vender) até "Retomar rodízio da URA", na aba Receptivo. Os fixos continuam na URA.' />);
+      detalhe='Ninguém sobe para a URA (nem quem vender) até "Retomar rodízio da URA", no Painel ARGUS. Os fixos continuam na URA.' />);
   }
   if (robosCaidos) faixas.push(<Faixa key="robos-caidos" tom="perigo" icone={<ShieldAlert className="size-5" />} titulo={robosCaidos.titulo} detalhe={robosCaidos.detalhe} />);
   if (r?.panico?.ativoAgora) {

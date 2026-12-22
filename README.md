@@ -277,19 +277,19 @@ Quando pedirem a URA cheia, ligue pelo painel (aba URA e robôs) ou em **`http:/
 - Pela API: `POST /ura/cheia` liga e `DELETE /ura/cheia` desliga (com token).
 
 ### Todos no Ativo (até a segunda ordem)
-No painel, aba **Receptivo**, o botão **Alocar Todos no Ativo** tira da URA todos os humanos que não são fixos e **pausa o rodízio**: eles ficam no Ativo até alguém clicar em **Retomar rodízio da URA**.
+No **Painel ARGUS**, o botão **Alocar Todos no Ativo** tira da URA todos os humanos que não são fixos e **pausa o rodízio**: eles ficam no Ativo até alguém clicar em **Retomar rodízio da URA**.
 - **Durante a pausa, ninguém sobe para a URA**: nem o rodízio (mesmo quem atender no Ativo e for elegível) nem o roteador. A venda nova fica registrada (`ultimoResultado: RETIDO_NO_ATIVO`) e a pessoa sobe ao retomar. A carga da manhã também respeita.
 - **Os fixos continuam na URA.** A URA cheia fica recusada enquanto o rodízio estiver pausado.
 - **Vale até retomarem**, inclusive de um dia para o outro e depois de reiniciar: a pausa fica em `RETENCAO_ATIVO_FILE` (`state-retencao-ativo.json`). O painel mostra uma faixa no topo, em qualquer aba, com a hora e quem pausou.
 - **Retomar rodízio da URA**: quem passou da meta hoje, bateu a meta ontem ou é fixo vai para a URA **na hora**; os outros ficam no Ativo e o rodízio volta ao normal. Sem a lista de elegíveis (`RODIZIO_SO_ELEGIVEIS=0`), ninguém é movido e o rodízio volta a girar todo mundo.
 - Pela API: `POST /operadores/transferir-ura-ativo` aloca e pausa; `POST /operadores/retomar-rodizio` retoma (com token). O `/health` mostra `retencaoAtivo: { ativa, desde, por, elegiveisParaVoltar }`.
 
-### Ações por atendente e trava manual (aba Receptivo)
-No painel, aba **Receptivo**, cada atendente tem um menu (⋮) com as ações do painel do receptivo da Argus:
+### Ações por atendente e trava manual (Painel ARGUS)
+No **Painel ARGUS** (a aba que juntou Operadores online e Receptivo URA; `/receptivo` e `/operadores` abrem nela), cada atendente tem um menu (⋮) com as ações do painel do receptivo da Argus:
 - **Pausar**: os tipos vêm da própria Argus (`/listarpausas`). Se ele estiver em ligação, a Argus pausa quando ele ficar livre.
 - **Sair da pausa** e **Ficar disponível**: este último o deixa Livre mesmo com lead ou pesquisa aberta.
 - **Deslogar**: desconecta da telefonia. Pede confirmação.
-- **Mandar para o Ativo** (quem está na URA) ou **Trazer para a URA** (pelo cartão "No Ativo agora").
+- **Mandar para o Ativo** (quem está na URA) ou **Trazer para a URA** (quem está no Ativo).
 - **Trava manual:** quem a supervisão move à mão **fica onde foi posto até alguém clicar em "Liberar para o rodízio"**, ou até virar o dia.
   - Travado na URA, o ocioso não o devolve ao Ativo.
   - Travado no Ativo, nem o rodízio nem a venda nova (o roteador) o sobem. Isso vale até para fixo.
@@ -305,7 +305,7 @@ No painel, aba **Receptivo**, cada atendente tem um menu (⋮) com as ações do
   - `POST /operadores/mover {ramal, para: "ativo"|"ura"}`, `POST /operadores/liberar`.
   - Respostas: 400 para pedido inválido, 409 para recusa da Argus, 502 para a Argus fora.
 
-**Relatório do dia por atendente** (fim da aba Receptivo):
+**Relatório do dia por atendente** (aba **Relatórios**):
 - **Colunas:** tempo livre, em atendimento e em pausa (com o percentual, e por tipo ao clicar), atendimentos, pausas estouradas (passaram do limite de `src/config/pausas.js`), maior espera livre e o horário em que foi visto na URA. Mais uma linha de total.
 - **No celular:** vira um cartão por atendente.
 - **Escopo:** conta só o tempo no grupo da URA, porque o BenURA lê o status de quem está nela.
@@ -608,7 +608,7 @@ Uma página só, nas cores da Benconsig, com tudo o que antes ficava espalhado p
 | --- | --- |
 | **Visão geral** | Livres, humanos e robôs na URA agora; quem está na URA (status, há quanto tempo livre, fixos); callbacks do dia com o raio-x; [NOVO] o relatório **só de hoje** (ociosidade sem robô, pânico, termômetro, por hora), com um link para a aba Relatórios; vendas e filas do roteador |
 | **[NOVO] Relatórios** (`/relatorios`) | [NOVO] **Liberados da URA** no topo ([veja](#liberados-da-ura)); tudo de relatório: hoje, 7 dias e 30 dias, com a **Planilha**; os gráficos dos livres (com os callbacks marcados) e dos robôs ao longo do dia; os callbacks de hoje; vendas e filas do roteador |
-| **Receptivo URA** | Resumo (humanos, livres, pausa, fila, espera, leads derivados), status da URA, operadores com o tempo no status e os selos de fixo e de travado, pausas com limite (excedidas em vermelho) e o total do dia por tipo, o menu de ações de cada atendente (pausar, sair da pausa, ficar disponível, mandar para o Ativo / trazer para a URA com trava, deslogar), quem está no Ativo agora, o relatório do dia por atendente ([veja](#ações-por-atendente-e-trava-manual-aba-receptivo)) e o botão **Alocar Todos no Ativo**, que segura todos no Ativo até **Retomar rodízio da URA** ([veja](#todos-no-ativo-até-a-segunda-ordem)) |
+| **Painel ARGUS** (`/argus`) | Todos os logados na URA e nos grupos do Ativo na ordem da Argus (estado, tempo, origem), com busca, filtros, classificação por coluna e o menu ⋮ de cada um; status da URA, números da URA, Alocar Todos no Ativo, pausas com limite (excedidas em vermelho) e os deslogados. Juntou as abas Operadores online e Receptivo URA; o relatório por atendente foi para **Relatórios** |
 | **URA e robôs** | Pânico, URA cheia, cliente de risco (desligar ou só avisar, som e notificação) e os 20 clientes de maior risco |
 | **Esteira manual** | Colar ou escolher o CSV da esteira quando o Carrossel cair, ver o que ela decidiu, apagar e recarregar as vendas |
 | **Serviços** | Roteador, rodízio, rotinas e atualizador no ar ou não (e, [NOVO], o liga/desliga de cada um), a Argus respondendo (ou recusando o token), DRY_RUN, os avisos do dia e, para administrador, usuários, avisos (BenHub) e configuração em uso |

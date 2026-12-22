@@ -1,5 +1,5 @@
 /**
- * [NOVO] Menu de ações de um atendente (aba Receptivo), como no painel do receptivo da
+ * [NOVO] Menu de ações de um atendente (Painel ARGUS), como no painel do receptivo da
  * Argus: pausar (tipos da própria Argus), sair da pausa, ficar disponível, mandar para o
  * Ativo / trazer para a URA (fica travado lá até liberar) e deslogar.
  * No computador abre ao lado do botão; no celular, como uma folha no rodapé.
