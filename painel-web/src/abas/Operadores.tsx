@@ -1,17 +1,18 @@
 /**
  * [NOVO] Operadores online: a tela da Argus com o Receptivo URA e os grupos do Ativo (sem o Digital
  * nem as contas de teste). Estado com as cores da Argus, tempo no status correndo a cada segundo,
- * filtros por estado, local e grupo, busca e duas ordens (por grupo ou por tempo).
+ * filtros por estado, local e grupo, busca e duas visões: todos juntos (a tabela da Argus, que
+ * classifica pela coluna clicada) ou em blocos por grupo.
  */
 
 import { clsx } from 'clsx';
-import { Clock, Coffee, Headset, PhoneCall, Search, UserCheck, UsersRound, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Coffee, Headset, PhoneCall, Search, UserCheck, UsersRound, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { useVisao } from '../dados';
 import { cronometro } from '../formatos';
 import {
-  contarPorTom, filtrarOperadores, gruposDaLista, NOMES_DOS_TONS, ordenarOperadores, origemLegivel, tomDoEstado,
-  type Filtro, type TomDoEstado,
+  classificar, contarPorTom, filtrarOperadores, gruposDaLista, NOMES_DOS_TONS, ordenarPorGrupo, origemDaLigacao, pausaDeDescanso,
+  proximaOrdem, tempoPorExtenso, tomDoEstado, type Coluna, type Filtro, type Ordem, type TomDoEstado,
 } from '../operadores-online';
 import type { OperadorOnline } from '../tipos';
 import { Cartao, Esqueleto, Segmentado, Vazio } from '../ui/base';
@@ -65,8 +66,8 @@ function Estado({ o }: { o: OperadorOnline }) {
   );
 }
 
-function Origem({ origem }: { origem: string | null }) {
-  const texto = origemLegivel(origem);
+function Origem({ o }: { o: OperadorOnline }) {
+  const texto = origemDaLigacao(o);
   if (!texto) return <span className="text-slate-400">—</span>;
   const preditivo = /preditiv/i.test(texto);
   return (
@@ -125,7 +126,7 @@ function BarraDoGrupo({ lista }: { lista: OperadorOnline[] }) {
   );
 }
 
-function Linha({ o, agora, mostrarGrupo }: { o: OperadorOnline; agora: number; mostrarGrupo: boolean }) {
+function Linha({ o, agora }: { o: OperadorOnline; agora: number }) {
   const tom = tomDoEstado(o);
   return (
     <li className="relative grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-slate-50 sm:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_90px_100px] dark:hover:bg-noite-800/60">
@@ -135,17 +136,17 @@ function Linha({ o, agora, mostrarGrupo }: { o: OperadorOnline; agora: number; m
         <div className="min-w-0">
           <div className="truncate font-semibold">{o.nome ?? `Ramal ${o.ramal}`}</div>
           <div className="truncate text-xs text-slate-500 dark:text-slate-400">
-            Ramal {o.ramal}{mostrarGrupo && o.grupo ? ` · ${o.grupo}` : ''}
+            Ramal {o.ramal}
           </div>
         </div>
       </div>
       <div className="row-start-1 col-start-3 text-right sm:hidden"><Tempo o={o} agora={agora} /></div>
       <div className="col-span-3 flex min-w-0 items-center justify-between gap-2 sm:col-span-1 sm:block">
         <Estado o={o} />
-        <span className="sm:hidden"><Origem origem={o.origem} /></span>
+        <span className="sm:hidden"><Origem o={o} /></span>
       </div>
       <div className="hidden sm:block"><Tempo o={o} agora={agora} /></div>
-      <div className="hidden sm:block"><Origem origem={o.origem} /></div>
+      <div className="hidden sm:block"><Origem o={o} /></div>
     </li>
   );
 }
@@ -158,15 +159,85 @@ function Cabecalho() {
   );
 }
 
+/** O estado preenchido, com as cores da tela da Argus. */
+function corCheia(o: OperadorOnline) {
+  const tom = tomDoEstado(o);
+  if (tom === 'livre') return 'bg-emerald-600 text-white';
+  if (tom === 'atendimento') return 'bg-rose-600 text-white';
+  if (tom === 'outro') return 'bg-lime-700 text-white';
+  return pausaDeDescanso(o.pausa) ? 'bg-yellow-300 text-yellow-950' : 'bg-amber-500 text-amber-950';
+}
+
+const COLUNAS: { id: Exclude<Coluna, 'argus'>; texto: string; classe: string }[] = [
+  { id: 'grupo', texto: 'Grupo', classe: 'hidden md:table-cell' },
+  { id: 'nome', texto: 'Nome do operador', classe: '' },
+  { id: 'estado', texto: 'Estado', classe: 'w-28 sm:w-52' },
+  { id: 'tempo', texto: 'Tempo', classe: 'w-24 sm:w-40' },
+  { id: 'origem', texto: 'Origem', classe: 'hidden w-32 md:table-cell' },
+];
+
+/** Todos juntos, como na Argus. Clicar no cabeçalho classifica por ele. */
+function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline[]; agora: number; ordem: Ordem; aoOrdenar: (c: Coluna) => void }) {
+  return (
+    <table className="w-full table-fixed border-collapse text-sm">
+      <thead>
+        <tr className="border-b border-slate-200 dark:border-noite-700">
+          {COLUNAS.map((c) => {
+            const ativa = ordem.coluna === c.id;
+            // Tempo: a primeira classificação é a do maior para o menor.
+            const desce = c.id === 'tempo' ? !ordem.inverso : ordem.inverso;
+            const Seta = !ativa ? ArrowUpDown : desce ? ArrowDown : ArrowUp;
+            return (
+              <th key={c.id} scope="col" aria-sort={ativa ? (desce ? 'descending' : 'ascending') : undefined} className={clsx('p-0 text-left', c.classe)}>
+                <button type="button" onClick={() => aoOrdenar(c.id)}
+                  className={clsx('flex w-full cursor-pointer items-center gap-1.5 px-3 py-2.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-noite-800',
+                    ativa ? 'text-azul-700 dark:text-azul-300' : 'text-slate-600 dark:text-slate-300')}>
+                  <span className="truncate">{c.id === 'nome' ? <>Nome<span className="hidden sm:inline"> do operador</span></> : c.texto}</span>
+                  <Seta className={clsx('size-3.5 shrink-0', !ativa && 'opacity-40')} aria-hidden />
+                </button>
+              </th>
+            );
+          })}
+        </tr>
+      </thead>
+      <tbody>
+        {itens.map((o) => {
+          const s = segundos(o.desde, agora);
+          return (
+            <tr key={o.ramal} className="odd:bg-slate-50 hover:bg-azul-50 dark:odd:bg-noite-800/40 dark:hover:bg-noite-800">
+              <td className="hidden truncate px-3 py-2 text-slate-600 md:table-cell dark:text-slate-300">{o.grupo ?? '—'}</td>
+              <td className="px-3 py-2">
+                <div className="font-medium break-words sm:truncate" title={`Ramal ${o.ramal}`}>{o.nome ?? `Ramal ${o.ramal}`}</div>
+                <div className="truncate text-xs text-slate-500 md:hidden dark:text-slate-400">{o.grupo}</div>
+              </td>
+              <td className={clsx('px-1.5 py-2 text-center text-xs font-semibold sm:text-sm', corCheia(o))}>
+                <div className="break-words sm:truncate" title={o.estado ?? undefined}>{o.estado ?? NOMES_DOS_TONS[tomDoEstado(o)]}</div>
+              </td>
+              <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                {s == null ? '—' : <><span className="sm:hidden">{cronometro(s)}</span><span className="hidden sm:inline">{tempoPorExtenso(s)}</span></>}
+              </td>
+              <td className="hidden px-3 py-2 md:table-cell">{origemDaLigacao(o)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 export function Operadores() {
   const { data: v } = useVisao();
   const agora = useAgora();
   const [filtro, setFiltro] = useState<Filtro>({ busca: '', tom: null, local: 'todos', grupo: null });
-  const [ordem, setOrdem] = useState<'grupo' | 'tempo'>('grupo');
+  const [visao, setVisao] = useState<'juntos' | 'grupo'>('juntos');
+  const [ordem, setOrdem] = useState<Ordem>({ coluna: 'argus', inverso: false });
   const todos = v?.servicos.rodizio.dados?.operadoresOnline;
   const lista = useMemo(() => todos ?? [], [todos]);
   const contagem = useMemo(() => contarPorTom(filtrarOperadores(lista, { ...filtro, tom: null })), [lista, filtro]);
-  const visiveis = useMemo(() => ordenarOperadores(filtrarOperadores(lista, filtro), ordem), [lista, filtro, ordem]);
+  const visiveis = useMemo(() => {
+    const filtrados = filtrarOperadores(lista, filtro);
+    return visao === 'juntos' ? classificar(filtrados, ordem) : ordenarPorGrupo(filtrados);
+  }, [lista, filtro, visao, ordem]);
   const grupos = useMemo(() => gruposDaLista(lista), [lista]);
   const porGrupo = useMemo(() => gruposDaLista(visiveis).map((g) => ({ ...g, itens: visiveis.filter((o) => (o.grupo ?? '—') === g.grupo) })), [visiveis]);
 
@@ -212,8 +283,14 @@ export function Operadores() {
           <div className="flex flex-wrap items-center gap-2">
             <Segmentado rotulo="Onde" valor={filtro.local} aoMudar={(local) => mudar({ local, grupo: null })}
               opcoes={[{ valor: 'todos', texto: 'Todos' }, { valor: 'ura', texto: 'Receptivo URA' }, { valor: 'ativo', texto: 'Ativo' }]} />
-            <Segmentado rotulo="Ordem" valor={ordem} aoMudar={setOrdem}
-              opcoes={[{ valor: 'grupo', texto: 'Por grupo' }, { valor: 'tempo', texto: 'Mais tempo' }]} />
+            <Segmentado rotulo="Visão" valor={visao} aoMudar={setVisao}
+              opcoes={[{ valor: 'juntos', texto: 'Todos juntos' }, { valor: 'grupo', texto: 'Por grupo' }]} />
+            {visao === 'juntos' && ordem.coluna !== 'argus' && (
+              <button type="button" onClick={() => setOrdem({ coluna: 'argus', inverso: false })}
+                className="cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold text-azul-700 hover:bg-azul-50 dark:text-azul-300 dark:hover:bg-noite-800">
+                Ordem da Argus
+              </button>
+            )}
             {temFiltro && (
               <button type="button" onClick={() => setFiltro({ busca: '', tom: null, local: 'todos', grupo: null })}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-noite-800">
@@ -241,16 +318,11 @@ export function Operadores() {
           ))}
         </div>
 
-        <div className="py-2">
+        <div className="pb-2">
           {!visiveis.length ? (
             <div className="p-4"><Vazio>{lista.length ? 'Ninguém com esse filtro.' : 'Ninguém logado na URA nem no Ativo agora.'}</Vazio></div>
-          ) : ordem === 'tempo' ? (
-            <>
-              <div className="pt-2"><Cabecalho /></div>
-              <ul className="divide-y divide-slate-100 dark:divide-noite-800">
-                {visiveis.map((o) => <Linha key={o.ramal} o={o} agora={agora} mostrarGrupo />)}
-              </ul>
-            </>
+          ) : visao === 'juntos' ? (
+            <TabelaUnica itens={visiveis} agora={agora} ordem={ordem} aoOrdenar={(c) => setOrdem((o) => proximaOrdem(o, c))} />
           ) : (
             porGrupo.map((g) => (
               <section key={g.grupo} className="pt-2">
@@ -264,7 +336,7 @@ export function Operadores() {
                 </header>
                 <div className="pt-2"><Cabecalho /></div>
                 <ul className="divide-y divide-slate-100 dark:divide-noite-800">
-                  {g.itens.map((o) => <Linha key={o.ramal} o={o} agora={agora} mostrarGrupo={false} />)}
+                  {g.itens.map((o) => <Linha key={o.ramal} o={o} agora={agora} />)}
                 </ul>
               </section>
             ))

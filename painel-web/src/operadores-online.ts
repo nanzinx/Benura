@@ -33,15 +33,57 @@ export function filtrarOperadores(lista: OperadorOnline[], f: Filtro): OperadorO
     && (!busca || sem(o.nome ?? '').includes(busca) || o.ramal.includes(busca) || sem(o.estado ?? '').includes(busca)));
 }
 
-/** Como a Argus: por grupo (a URA primeiro) e nome; ou quem está há mais tempo no status primeiro. */
-export function ordenarOperadores(lista: OperadorOnline[], por: 'grupo' | 'tempo'): OperadorOnline[] {
-  const desde = (o: OperadorOnline) => (o.desde ? new Date(o.desde).getTime() : Infinity);
-  const nome = (a: OperadorOnline, b: OperadorOnline) => (a.nome ?? a.ramal).localeCompare(b.nome ?? b.ramal, 'pt-BR');
-  return [...lista].sort((a, b) => {
-    if (por === 'tempo') return desde(a) - desde(b) || nome(a, b);
-    if (a.local !== b.local) return a.local === 'ura' ? -1 : 1;
-    return (a.grupo ?? '').localeCompare(b.grupo ?? '', 'pt-BR') || nome(a, b);
-  });
+export type Coluna = 'argus' | 'grupo' | 'nome' | 'estado' | 'tempo' | 'origem';
+export interface Ordem { coluna: Coluna; inverso: boolean }
+
+/** A ordem da tela da Argus: Livre, Atendimento, Disc. Manual (e outros) e as pausas. */
+const ORDEM_DOS_TONS: Record<TomDoEstado, number> = { livre: 0, atendimento: 1, outro: 2, pausa: 3 };
+
+const inicio = (o: OperadorOnline) => (o.desde ? new Date(o.desde).getTime() : Infinity);
+const comparar = (a: string | null, b: string | null) => (a ?? '').localeCompare(b ?? '', 'pt-BR');
+const porNome = (a: OperadorOnline, b: OperadorOnline) => comparar(a.nome ?? a.ramal, b.nome ?? b.ramal);
+/** Há mais tempo no status primeiro; sem horário, no fim. */
+const porTempo = (a: OperadorOnline, b: OperadorOnline) => (inicio(a) === inicio(b) ? 0 : inicio(a) - inicio(b));
+const comoNaArgus = (a: OperadorOnline, b: OperadorOnline) => ORDEM_DOS_TONS[tomDoEstado(a)] - ORDEM_DOS_TONS[tomDoEstado(b)] || porTempo(a, b) || porNome(a, b);
+
+/** A Argus só mostra a origem de quem está em ligação. */
+export const origemDaLigacao = (o: OperadorOnline) => (['livre', 'pausa'].includes(tomDoEstado(o)) ? null : origemLegivel(o.origem));
+
+const COMPARADORES: Record<Coluna, (a: OperadorOnline, b: OperadorOnline) => number> = {
+  argus: comoNaArgus,
+  grupo: (a, b) => comparar(a.grupo, b.grupo),
+  nome: porNome,
+  estado: (a, b) => comparar(a.estado, b.estado),
+  tempo: porTempo,
+  origem: (a, b) => Number(!origemDaLigacao(a)) - Number(!origemDaLigacao(b)) || comparar(origemDaLigacao(a), origemDaLigacao(b)),
+};
+
+/** Todos juntos, pela coluna clicada; empate segue a ordem da Argus. */
+export function classificar(lista: OperadorOnline[], { coluna, inverso }: Ordem): OperadorOnline[] {
+  return [...lista].sort((a, b) => (inverso ? -1 : 1) * COMPARADORES[coluna](a, b) || comoNaArgus(a, b));
+}
+
+/** Clique no cabeçalho: ordena, inverte e, no terceiro, volta à ordem da Argus. */
+export function proximaOrdem(atual: Ordem, coluna: Coluna): Ordem {
+  if (atual.coluna !== coluna) return { coluna, inverso: false };
+  return atual.inverso ? { coluna: 'argus', inverso: false } : { coluna, inverso: true };
+}
+
+/** 282 → "4 min 42 seg", como na Argus. */
+export function tempoPorExtenso(seg: number): string {
+  const s = Math.max(0, Math.floor(seg));
+  const dois = (n: number) => String(n).padStart(2, '0');
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h ? `${h} h ${dois(m)} min ${dois(s % 60)} seg` : `${m} min ${dois(s % 60)} seg`;
+}
+
+/** Pausa de descanso é amarela; a de trabalho (LIGAÇÃO - WPP, RETENÇÃO…), laranja. */
+export const pausaDeDescanso = (pausa: string | null) => /almoco|banheiro|lanche|cafe|descanso|intervalo|particular/.test(sem(pausa ?? ''));
+
+/** Blocos por grupo (a URA primeiro), cada um em ordem de nome. */
+export function ordenarPorGrupo(lista: OperadorOnline[]): OperadorOnline[] {
+  return [...lista].sort((a, b) => Number(a.local !== 'ura') - Number(b.local !== 'ura') || comparar(a.grupo, b.grupo) || porNome(a, b));
 }
 
 export function contarPorTom(lista: OperadorOnline[]): Record<TomDoEstado, number> {
@@ -53,7 +95,7 @@ export function contarPorTom(lista: OperadorOnline[]): Record<TomDoEstado, numbe
 /** Grupos na ordem da tela, com quantos há em cada. */
 export function gruposDaLista(lista: OperadorOnline[]): { grupo: string; local: 'ura' | 'ativo'; total: number }[] {
   const m = new Map<string, { grupo: string; local: 'ura' | 'ativo'; total: number }>();
-  for (const o of ordenarOperadores(lista, 'grupo')) {
+  for (const o of ordenarPorGrupo(lista)) {
     const g = o.grupo ?? '—';
     const atual = m.get(g) ?? { grupo: g, local: o.local, total: 0 };
     atual.total += 1;
