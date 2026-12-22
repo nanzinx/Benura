@@ -6,8 +6,8 @@
  */
 
 import { clsx } from 'clsx';
-import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Coffee, Headset, Lock, PhoneCall, Search, UserCheck, UsersRound, X } from 'lucide-react';
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Headset, Lock, Search, UsersRound, X } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AcoesAtendente } from '../componentes/AcoesAtendente';
 import { AlocarTodosNoAtivo } from '../componentes/AlocarTodosNoAtivo';
 import { Deslogados } from '../componentes/Deslogados';
@@ -34,22 +34,22 @@ function useAgora() {
 }
 
 /** Cores de cada estado (as da Argus, em versão clara e escura). */
-const COR: Record<TomDoEstado, { pilula: string; barra: string; ponto: string; cartao: string; Icone: ComponentType<{ className?: string }> }> = {
+const COR: Record<TomDoEstado, { pilula: string; barra: string; ponto: string; cartao: string }> = {
   livre: {
     pilula: 'bg-emerald-100 text-emerald-800 ring-emerald-600/20 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/30',
-    barra: 'bg-emerald-500', ponto: 'bg-emerald-500', cartao: 'text-emerald-600 dark:text-emerald-400', Icone: UserCheck,
+    barra: 'bg-emerald-500', ponto: 'bg-emerald-500', cartao: 'text-emerald-600 dark:text-emerald-400',
   },
   atendimento: {
     pilula: 'bg-rose-100 text-rose-800 ring-rose-600/20 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/30',
-    barra: 'bg-rose-500', ponto: 'bg-rose-500', cartao: 'text-rose-600 dark:text-rose-400', Icone: PhoneCall,
+    barra: 'bg-rose-500', ponto: 'bg-rose-500', cartao: 'text-rose-600 dark:text-rose-400',
   },
   pausa: {
     pilula: 'bg-amber-100 text-amber-900 ring-amber-600/25 dark:bg-amber-400/15 dark:text-amber-300 dark:ring-amber-400/30',
-    barra: 'bg-amber-400', ponto: 'bg-amber-400', cartao: 'text-amber-600 dark:text-amber-400', Icone: Coffee,
+    barra: 'bg-amber-400', ponto: 'bg-amber-400', cartao: 'text-amber-600 dark:text-amber-400',
   },
   outro: {
     pilula: 'bg-lime-100 text-lime-900 ring-lime-700/25 dark:bg-lime-500/15 dark:text-lime-300 dark:ring-lime-400/30',
-    barra: 'bg-lime-600', ponto: 'bg-lime-600', cartao: 'text-lime-700 dark:text-lime-400', Icone: Headset,
+    barra: 'bg-lime-600', ponto: 'bg-lime-600', cartao: 'text-lime-700 dark:text-lime-400',
   },
 };
 
@@ -101,32 +101,32 @@ function Tempo({ o, agora }: { o: OperadorOnline; agora: number }) {
   return <span className={clsx('font-mono text-sm tabular-nums', longo ? 'font-bold text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200')}>{cronometro(s)}</span>;
 }
 
-function Contador({ tom, valor, nota, ativo, aoClicar }: { tom: TomDoEstado; valor: number; nota?: ReactNode; ativo: boolean; aoClicar: () => void }) {
-  const { Icone, cartao } = COR[tom];
+/** Um estado do resumo: a cor, quantos e o nome. Clicar filtra a lista. */
+function Contador({ tom, valor, alerta, ativo, apagado, aoClicar }: { tom: TomDoEstado; valor: number; alerta?: string; ativo: boolean; apagado: boolean; aoClicar: () => void }) {
   return (
     <button
       type="button"
       aria-pressed={ativo}
+      title={ativo ? 'Mostrar todos' : `Ver só: ${NOMES_DOS_TONS[tom].toLowerCase()}`}
       onClick={aoClicar}
-      className={clsx('cartao group cursor-pointer p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md',
-        ativo && 'ring-2 ring-azul-500 dark:ring-azul-400')}
+      className={clsx('flex min-w-0 cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-noite-800',
+        ativo && 'bg-azul-50 ring-1 ring-azul-300 dark:bg-noite-800 dark:ring-azul-400', apagado && 'opacity-50')}
     >
-      <div className="flex items-center justify-between">
-        <span className="rotulo">{NOMES_DOS_TONS[tom]}</span>
-        <Icone className={clsx('size-4', cartao)} aria-hidden />
-      </div>
-      <div className={clsx('mt-1 text-3xl font-bold tabular-nums', cartao)}>{valor}</div>
-      <div className="min-h-5 text-sm text-slate-500 dark:text-slate-400">{nota}</div>
+      <span className={clsx('text-3xl leading-none font-bold tabular-nums', valor ? COR[tom].cartao : 'text-slate-300 dark:text-noite-600')}>{valor}</span>
+      <span className="min-w-0 text-sm leading-tight font-medium text-slate-600 dark:text-slate-300">
+        {NOMES_DOS_TONS[tom]}
+        {alerta && <span className="block text-xs font-semibold text-red-700 dark:text-red-300">{alerta}</span>}
+      </span>
     </button>
   );
 }
 
-/** Barra com a proporção de cada estado no grupo. */
-function BarraDoGrupo({ lista }: { lista: OperadorOnline[] }) {
+/** Barra com a proporção de cada estado. */
+function BarraDeEstados({ lista, className = 'w-24' }: { lista: OperadorOnline[]; className?: string }) {
   const c = contarPorTom(lista);
   const total = lista.length || 1;
   return (
-    <div className="flex h-1.5 w-24 overflow-hidden rounded-full bg-slate-100 dark:bg-noite-800" aria-hidden>
+    <div className={clsx('flex h-1.5 gap-px overflow-hidden rounded-full bg-slate-100 dark:bg-noite-800', className)} aria-hidden>
       {TONS.map((t) => c[t] ? <span key={t} className={COR[t].barra} style={{ width: `${(c[t] / total) * 100}%` }} /> : null)}
     </div>
   );
@@ -167,14 +167,12 @@ function Saida({ o, naUra, agora }: { o: OperadorOnline; naUra: NaUra; agora: nu
   );
 }
 
-/** Um número da URA agora ou hoje. */
-function Numero({ rotulo, valor, nota, dica }: { rotulo: string; valor: ReactNode; nota?: ReactNode; dica?: string }) {
+/** Um número da URA, na linha de baixo do resumo. */
+function Numero({ valor, texto, dica }: { valor: ReactNode; texto: string; dica: string }) {
   return (
-    <div title={dica} className={clsx('min-w-0 px-4 py-3', dica && 'cursor-help')}>
-      <dt className="rotulo">{rotulo}</dt>
-      <dd className="text-xl font-bold tabular-nums">{valor}</dd>
-      <dd className="text-xs text-slate-500 dark:text-slate-400">{nota}</dd>
-    </div>
+    <span title={dica} className="cursor-help whitespace-nowrap">
+      <b className="font-semibold text-slate-800 tabular-nums dark:text-slate-100">{valor}</b> {texto}
+    </span>
   );
 }
 
@@ -304,11 +302,6 @@ export function PainelArgus() {
   }).length;
   const espera = r.termometro?.esperaSeg ?? m?.esperaLivresSeg ?? null;
   const logadosNaUra = lista.filter((o) => o.local === 'ura');
-  const notas: Partial<Record<TomDoEstado, ReactNode>> = {
-    livre: `${logadosNaUra.filter((o) => o.classe === 'livre').length} na URA`,
-    atendimento: `${logadosNaUra.filter((o) => o.classe === 'atendimento').length} na URA`,
-    pausa: estourando ? <span className="font-semibold text-red-700 dark:text-red-300">{estourando} acima do limite</span> : 'ninguém acima do limite',
-  };
 
   const mudar = (p: Partial<Filtro>) => setFiltro((f) => ({ ...f, ...p }));
   const temFiltro = filtro.busca || filtro.tom || filtro.local !== 'todos' || filtro.grupo;
@@ -336,20 +329,24 @@ export function PainelArgus() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {TONS.map((t) => (
-          <Contador key={t} tom={t} valor={contagem[t]} nota={notas[t]} ativo={filtro.tom === t} aoClicar={() => mudar({ tom: filtro.tom === t ? null : t })} />
-        ))}
-      </div>
-
-      <dl className="cartao grid grid-cols-2 gap-px p-0! lg:grid-cols-4">
-        <Numero rotulo="Humanos na URA" valor={logadosNaUra.length} nota={`${logadosNaUra.filter((o) => o.fixo).length} fixo(s)`} />
-        <Numero rotulo="Espera dos livres" valor={espera != null ? `${espera} s` : '–'} nota="por ligação, na URA"
-          dica="Quanto, em média, os humanos livres esperam por uma ligação (últimos 5 min). É o que move o status automático da URA." />
-        <Numero rotulo="Leads derivados hoje" valor={m?.leadsDerivadosHoje ?? '–'} dica={DEFINICOES.leads}
-          nota={m?.filaClienteMediaSeg != null ? `o cliente esperou ${m.filaClienteMediaSeg} s na fila` : undefined} />
-        <Numero rotulo="Transbordos hoje" valor={m?.transbordosHoje ?? '–'} nota="callbacks gerados" />
-      </dl>
+      <section aria-label="Resumo" className="cartao p-0!">
+        <div className="px-5 pt-4"><BarraDeEstados lista={lista} className="w-full" /></div>
+        <div className="grid grid-cols-2 gap-1 p-2 lg:grid-cols-4">
+          {TONS.map((t) => (
+            <Contador key={t} tom={t} valor={contagem[t]} ativo={filtro.tom === t} apagado={filtro.tom != null && filtro.tom !== t}
+              alerta={t === 'pausa' && estourando ? `${estourando} acima do limite` : undefined}
+              aoClicar={() => mudar({ tom: filtro.tom === t ? null : t })} />
+          ))}
+        </div>
+        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-slate-100 px-5 py-2.5 text-sm text-slate-500 dark:border-noite-800 dark:text-slate-400">
+          <Numero valor={logadosNaUra.length} texto="na URA" dica={`Pessoas logadas na URA agora, ${logadosNaUra.filter((o) => o.fixo).length} fixa(s).`} />
+          {espera != null && <Numero valor={`${espera} s`} texto="de espera por ligação"
+            dica="Quanto, em média, quem está livre na URA espera por uma ligação (últimos 5 min). É o que move o status automático da URA." />}
+          <Numero valor={m?.leadsDerivadosHoje ?? '–'} texto="leads hoje"
+            dica={`${DEFINICOES.leads}${m?.filaClienteMediaSeg != null ? ` O cliente esperou ${m.filaClienteMediaSeg} s na fila, em média.` : ''}`} />
+          <Numero valor={m?.transbordosHoje ?? '–'} texto="callbacks hoje" dica="Transbordos: o cliente pediu um humano, esperou na fila e desistiu ou estourou o tempo." />
+        </p>
+      </section>
 
       <Cartao className="p-0!">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between dark:border-noite-700">
@@ -416,7 +413,7 @@ export function PainelArgus() {
                     {g.grupo}
                     <span className="font-normal text-slate-500 tabular-nums dark:text-slate-400">({g.itens.length})</span>
                   </h2>
-                  <BarraDoGrupo lista={g.itens} />
+                  <BarraDeEstados lista={g.itens} />
                 </header>
                 <div className="pt-2"><Cabecalho /></div>
                 <ul className="divide-y divide-slate-100 dark:divide-noite-800">
