@@ -6,8 +6,9 @@
  */
 
 import { clsx } from 'clsx';
-import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Coffee, Headset, PhoneCall, Search, UserCheck, UsersRound, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Coffee, Headset, Lock, PhoneCall, Search, UserCheck, UsersRound, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
+import { AcoesAtendente } from '../componentes/AcoesAtendente';
 import { useVisao } from '../dados';
 import { cronometro } from '../formatos';
 import {
@@ -16,6 +17,7 @@ import {
 } from '../operadores-online';
 import type { OperadorOnline } from '../tipos';
 import { Cartao, Esqueleto, Segmentado, Vazio } from '../ui/base';
+import { AlocarTodosNoAtivo } from './Receptivo';
 
 function useAgora() {
   const [agora, setAgora] = useState(() => Date.now());
@@ -126,35 +128,58 @@ function BarraDoGrupo({ lista }: { lista: OperadorOnline[] }) {
   );
 }
 
+/** O mesmo menu ⋮ da aba Receptivo: trazer para a URA, mandar para o Ativo, pausar, deslogar… */
+function Acoes({ o }: { o: OperadorOnline }) {
+  return <AcoesAtendente a={{ ramal: o.ramal, nome: o.nome, onde: o.local, classe: o.classe, pausa: o.pausa, travado: o.travado, noRodizio: o.noRodizio }} />;
+}
+
+/** Fixo e travado à mão, como na aba Receptivo. */
+function Marcas({ o }: { o: OperadorOnline }) {
+  return (
+    <>
+      {o.fixo && <span className="ml-2 rounded-md bg-amarelo-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Fixo</span>}
+      {o.travado && (
+        <span title={`Travado ${o.travado === 'ura' ? 'na URA' : 'no Ativo'} à mão: o rodízio não mexe até liberar`}
+          className="ml-2 inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-noite-800 dark:text-slate-200">
+          <Lock className="size-3" aria-hidden />Travado
+        </span>
+      )}
+    </>
+  );
+}
+
 function Linha({ o, agora }: { o: OperadorOnline; agora: number }) {
   const tom = tomDoEstado(o);
   return (
-    <li className="relative grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-slate-50 sm:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_90px_100px] dark:hover:bg-noite-800/60">
+    <li className="relative grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-slate-50 sm:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_90px_100px_36px] dark:hover:bg-noite-800/60">
       <span className={clsx('absolute inset-y-2 left-0 w-1 rounded-r', COR[tom].barra)} aria-hidden />
       <div className="col-span-2 flex min-w-0 items-center gap-3 sm:col-span-1">
         <Avatar o={o} />
         <div className="min-w-0">
-          <div className="truncate font-semibold">{o.nome ?? `Ramal ${o.ramal}`}</div>
+          <div className="truncate font-semibold">{o.nome ?? `Ramal ${o.ramal}`}<Marcas o={o} /></div>
           <div className="truncate text-xs text-slate-500 dark:text-slate-400">
             Ramal {o.ramal}
           </div>
         </div>
       </div>
-      <div className="row-start-1 col-start-3 text-right sm:hidden"><Tempo o={o} agora={agora} /></div>
       <div className="col-span-3 flex min-w-0 items-center justify-between gap-2 sm:col-span-1 sm:block">
         <Estado o={o} />
         <span className="sm:hidden"><Origem o={o} /></span>
       </div>
       <div className="hidden sm:block"><Tempo o={o} agora={agora} /></div>
       <div className="hidden sm:block"><Origem o={o} /></div>
+      <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 sm:col-start-auto sm:row-start-auto">
+        <span className="sm:hidden"><Tempo o={o} agora={agora} /></span>
+        <Acoes o={o} />
+      </div>
     </li>
   );
 }
 
 function Cabecalho() {
   return (
-    <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_90px_100px] gap-x-3 border-b border-slate-200 px-4 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:grid dark:border-noite-700 dark:text-slate-400">
-      <span>Operador</span><span>Estado</span><span>Tempo</span><span>Origem</span>
+    <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_90px_100px_36px] gap-x-3 border-b border-slate-200 px-4 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:grid dark:border-noite-700 dark:text-slate-400">
+      <span>Operador</span><span>Estado</span><span>Tempo</span><span>Origem</span><span className="sr-only">Ações</span>
     </div>
   );
 }
@@ -162,8 +187,8 @@ function Cabecalho() {
 const COLUNAS: { id: Exclude<Coluna, 'argus'>; texto: string; classe: string }[] = [
   { id: 'nome', texto: 'Operador', classe: '' },
   { id: 'grupo', texto: 'Grupo', classe: 'hidden w-56 md:table-cell' },
-  { id: 'estado', texto: 'Estado', classe: 'w-32 sm:w-52' },
-  { id: 'tempo', texto: 'Tempo', classe: 'w-24 sm:w-28' },
+  { id: 'estado', texto: 'Estado', classe: 'w-30 sm:w-52' },
+  { id: 'tempo', texto: 'Tempo', classe: 'w-18 sm:w-28' },
   { id: 'origem', texto: 'Origem', classe: 'hidden w-32 md:table-cell' },
 ];
 
@@ -181,14 +206,15 @@ function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline
             return (
               <th key={c.id} scope="col" aria-sort={ativa ? (desce ? 'descending' : 'ascending') : undefined} className={clsx('p-0 text-left', c.classe)}>
                 <button type="button" onClick={() => aoOrdenar(c.id)}
-                  className={clsx('flex w-full cursor-pointer items-center gap-1.5 px-3 py-2.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-noite-800',
+                  className={clsx('flex w-full cursor-pointer items-center gap-1.5 py-2.5 pr-1 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-noite-800', c.id === 'nome' ? 'pl-4' : 'pl-1 sm:pl-3',
                     ativa ? 'text-azul-700 dark:text-azul-300' : 'text-slate-600 dark:text-slate-300')}>
                   <span className="truncate">{c.texto}</span>
-                  <Seta className={clsx('size-3.5 shrink-0', !ativa && 'opacity-40')} aria-hidden />
+                  <Seta className={clsx('size-3.5 shrink-0', !ativa && 'hidden opacity-40 sm:block')} aria-hidden />
                 </button>
               </th>
             );
           })}
+          <th scope="col" className="w-10 sm:w-14"><span className="sr-only">Ações</span></th>
         </tr>
       </thead>
       <tbody>
@@ -199,7 +225,7 @@ function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline
               <div className="flex items-center gap-3">
                 <span className="hidden sm:block"><Avatar o={o} /></span>
                 <div className="min-w-0">
-                  <div className="font-semibold break-words sm:truncate">{o.nome ?? `Ramal ${o.ramal}`}</div>
+                  <div className="font-semibold break-words sm:truncate">{o.nome ?? `Ramal ${o.ramal}`}<Marcas o={o} /></div>
                   <div className="truncate text-xs text-slate-500 dark:text-slate-400">
                     <span className="md:hidden">{o.grupo}</span><span className="hidden md:inline">Ramal {o.ramal}</span>
                   </div>
@@ -208,8 +234,9 @@ function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline
             </td>
             <td className="hidden truncate px-3 py-3 text-slate-600 md:table-cell dark:text-slate-300">{o.grupo ?? '—'}</td>
             <td className="px-1 py-3 sm:px-3"><Estado o={o} /></td>
-            <td className="px-3 py-3 whitespace-nowrap"><Tempo o={o} agora={agora} /></td>
+            <td className="px-1 py-3 whitespace-nowrap sm:px-3"><Tempo o={o} agora={agora} /></td>
             <td className="hidden px-3 py-3 md:table-cell"><Origem o={o} /></td>
+            <td className="py-1 pr-1 text-right sm:pr-3"><Acoes o={o} /></td>
           </tr>
         ))}
       </tbody>
@@ -248,9 +275,12 @@ export function Operadores() {
             Receptivo URA e grupos do Ativo, ao vivo · <b className="tabular-nums text-slate-700 dark:text-slate-200">{lista.length}</b> logado(s)
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-          <Clock className="size-3.5" aria-hidden />O tempo é o mesmo da tela da Argus (tempo no status)
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <Clock className="size-3.5" aria-hidden />O tempo é o mesmo da tela da Argus (tempo no status)
+          </span>
+          {v.servicos.rodizio.dados && <AlocarTodosNoAtivo r={v.servicos.rodizio.dados} />}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

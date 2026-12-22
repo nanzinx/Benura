@@ -592,6 +592,12 @@ class RodizioService {
     this.statusAtivo.set(String(ramal), { classe, ts: agora, detalhe: status ? this.detalheDoStatus(status, agora) : null });
   }
 
+  /** Relê já o status de alguém do Ativo (depois de uma ação do painel). */
+  async atualizarStatusDoAtivo(ramal) {
+    const { classe, status } = await this.lerStatus(ramal);
+    if (classe !== Classe.ERRO) this.guardarStatusDoAtivo(ramal, classe, status);
+  }
+
   /**
    * O ciclo do Ativo só lê os elegíveis; para a tela, lê também os outros, no máximo a cada
    * QUADRO_OPERADORES_MS (0 = desligado). Quem já foi lido neste intervalo não é lido de novo.
@@ -603,12 +609,9 @@ class RodizioService {
     const noAtivo = new Set(this.gruposAtivos.flatMap((g) => (g.ramaisOperadores || []).map(String))
       .filter((r) => !robos.has(r) && !this.ramaisUra.has(r)));
     this.statusAtivo ??= new Map();
-    for (const r of this.statusAtivo.keys()) if (!noAtivo.has(r)) this.statusAtivo.delete(r);
+    for (const r of this.statusAtivo.keys()) if (!noAtivo.has(r) && !(this.ramaisUra.has(r) && !this.statusUra.get(r)?.detalhe)) this.statusAtivo.delete(r);
     const vencidos = [...noAtivo].filter((r) => agora - (this.statusAtivo.get(r)?.ts ?? -Infinity) >= intervalo);
-    await mapearComLimite(vencidos, this.cfg.concorrencia, async (ramal) => {
-      const { classe, status } = await this.lerStatus(ramal);
-      if (classe !== Classe.ERRO) this.guardarStatusDoAtivo(ramal, classe, status);
-    });
+    await mapearComLimite(vencidos, this.cfg.concorrencia, (ramal) => this.atualizarStatusDoAtivo(ramal));
   }
 
   /**
@@ -628,9 +631,17 @@ class RodizioService {
         estado: s.classe === Classe.OUTRO && d.pausa ? d.pausa : d.descricao ?? null,
         pausa: s.classe === Classe.OUTRO ? d.pausa ?? null : null,
         desde: desdeDoStatus(s), origem: d.origem ?? null,
+        // para o menu de ações (mover, pausar…), como na aba Receptivo
+        travado: this.travadoEm(ramal), noRodizio: Boolean(this.travas?.noRodizio(ramal)),
+        fixo: this.motivoPermanente(ramal) === 'fixo',
       };
     };
-    const ura = [...this.ramaisUra].map((r) => linha(r, this.statusUra.get(r), 'ura', this.grupoUraDesc ?? 'RECEPTIVO - URA'));
+    // Quem acabou de subir ainda não foi lido na URA: vale o último status dele no Ativo.
+    const statusNaUra = (r) => {
+      const s = this.statusUra.get(r);
+      return s?.detalhe ? s : this.statusAtivo?.get(r) ?? s;
+    };
+    const ura = [...this.ramaisUra].map((r) => linha(r, statusNaUra(r), 'ura', this.grupoUraDesc ?? 'RECEPTIVO - URA'));
     const ativo = this.gruposAtivos.flatMap((g) => (g.ramaisOperadores || []).map(String)
       .filter((r) => !this.ramaisUra.has(r))
       .map((r) => linha(r, this.statusAtivo?.get(r), 'ativo', g.grupoUsuarioDesc)));
@@ -943,6 +954,8 @@ class RodizioService {
 
     delete this.movidos[ramal];
     this.ramaisUra.delete(ramal);
+    // A tela "Operadores online" segue mostrando o último status até a próxima leitura (ts 0: já vencida).
+    if (info.detalhe) (this.statusAtivo ??= new Map()).set(String(ramal), { classe: info.classe, ts: 0, detalhe: info.detalhe });
     this.statusUra.delete(ramal);
     this.aguardandoTroca.delete(ramal);
     this.trocouEm.delete(ramal);

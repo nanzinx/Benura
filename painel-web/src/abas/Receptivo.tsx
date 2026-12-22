@@ -49,7 +49,7 @@ function Resumo({ rotulo, valor, Icone, nota, dica }: { rotulo: string; valor: R
  * Botão "Alocar Todos no Ativo": confirma com os números do backend e mostra o resultado.
  * Depois, todos ficam no Ativo até "Retomar rodízio da URA" (o mesmo lugar vira esse botão).
  */
-function AlocarTodosNoAtivo({ r }: { r: SaudeRodizio }) {
+export function AlocarTodosNoAtivo({ r }: { r: SaudeRodizio }) {
   const alocar = useTransferirUraAtivo();
   const retomar = useRetomarRodizio();
   const { confirmar } = useRetorno();

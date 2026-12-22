@@ -84,7 +84,7 @@ export const SECOES_DA_AJUDA: SecaoDaAjuda[] = [
   {
     id: 'atendente',
     titulo: 'Ações por atendente',
-    onde: 'Aba Receptivo → menu ⋮ de cada atendente',
+    onde: 'Abas Receptivo e Operadores online → menu ⋮ de cada atendente',
     itens: [
       'Pausar (os tipos vêm da Argus), Sair da pausa, Ficar disponível e Deslogar (pede confirmação).',
       'Mandar para o Ativo ou Trazer para a URA. Quem é movido à mão fica travado onde foi posto até "Liberar para o rodízio" ou até virar o dia. Com "(no rodízio)" não tem trava: o rodízio segue mexendo nele (ocioso volta ao Ativo, atende lá e sobe de novo), e até virar o dia ele conta como elegível; se for fixo, nesse dia segue o rodízio como os demais.',

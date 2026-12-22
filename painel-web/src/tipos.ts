@@ -55,6 +55,9 @@ export interface OperadorOnline {
   desde: string | null;
   /** Preditivo ou Manual */
   origem: string | null;
+  travado?: OndeTravado | null;
+  noRodizio?: boolean;
+  fixo?: boolean;
 }
 
 /** [NOVO] relatório do dia por atendente (só o tempo no grupo da URA) */

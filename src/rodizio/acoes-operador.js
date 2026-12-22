@@ -105,6 +105,8 @@ class AcoesOperador {
     this.log.aviso(`${descricao} pelo painel${quem}: ${r?.descStatus || 'ok'}.`);
     if (this.rodizio.ramaisUra.has(String(ramal))) {
       await this.rodizio.atualizarStatusUra(String(ramal)).catch(() => {});
+    } else {
+      await this.rodizio.atualizarStatusDoAtivo?.(String(ramal)).catch(() => {}); // tela "Operadores online"
     }
     return { ok: true, simulado: false, descStatus: r?.descStatus ?? null };
   }

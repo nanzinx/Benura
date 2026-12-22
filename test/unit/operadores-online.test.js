@@ -68,3 +68,21 @@ test('operadores online: não relê dentro do intervalo, e 0 desliga a leitura',
   await desligado.svc.cicloAtivo();
   assert.equal(desligado.lidos.length, 0);
 });
+
+test('operadores online: mover pelo painel não faz a pessoa sumir, e a trava aparece', async () => {
+  const { svc } = montar();
+  const { TravasManuais } = require('../../src/rodizio/travas-manuais');
+  svc.travas = new TravasManuais({ arquivo: null, fusoHorario: 'America/Sao_Paulo', logger: loggerNulo });
+  svc.avaliarRobos = async () => {};
+  await svc.lerQuadroDoAtivo();
+  const achar = (r) => svc.operadoresOnline().find((o) => o.ramal === r);
+
+  assert.equal((await svc.moverManual('301', 'ura')).ok, true);
+  await svc.lerQuadroDoAtivo(); // antes de a URA ser lida: continua na tela, já na URA
+  assert.deepEqual([achar('301').local, achar('301').nome, achar('301').estado, achar('301').travado], ['ura', 'Caio', 'Livre', 'ura']);
+  assert.ok(svc.operadoresOnline().filter((o) => o.ramal === '301').length === 1);
+
+  await svc.atualizarStatusUra('301');
+  assert.equal((await svc.moverManual('301', 'ativo', null, { rodizio: true })).ok, true);
+  assert.deepEqual([achar('301').local, achar('301').nome, achar('301').travado, achar('301').noRodizio], ['ativo', 'Caio', null, true]);
+});
