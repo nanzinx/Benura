@@ -1,6 +1,6 @@
 'use strict';
 /**
- * [NOVO] Ações da supervisão em um atendente, pela aba Receptivo do painel (como o
+ * [NOVO] Ações da supervisão em um atendente, pela aba Painel ARGUS (como o
  * painel do receptivo da Argus): pausar, sair da pausa, ficar disponível, deslogar e
  * mudar de grupo (Ativo ↔ URA, com trava manual: veja travas-manuais.js).
  *

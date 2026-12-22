@@ -620,18 +620,16 @@ class RodizioService {
    */
   operadoresOnline() {
     const robos = new Set(this.ramaisRobos.map(String));
-    const grupoFora = this.cfg.quadroExcluirGrupos ?? /digital|sem supervisor/i;
-    const nomeFora = this.cfg.quadroExcluirNomes ?? /\bteste\b/i;
     const linha = (ramal, s, local, grupo) => {
       if (!s || s.classe === Classe.OFFLINE || s.classe === Classe.ERRO) return null;
       const d = s.detalhe || {};
-      if (robos.has(ramal) || ehOperadorVirtual(d.nome) || nomeFora.test(d.nome || '') || grupoFora.test(grupo || '')) return null;
+      if (robos.has(ramal) || ehOperadorVirtual(d.nome) || this.foraDoQuadro(d.nome, grupo)) return null;
       return {
         ramal, nome: d.nome ?? null, grupo: grupo ?? null, local, classe: s.classe,
         estado: s.classe === Classe.OUTRO && d.pausa ? d.pausa : d.descricao ?? null,
         pausa: s.classe === Classe.OUTRO ? d.pausa ?? null : null,
         desde: desdeDoStatus(s), origem: d.origem ?? null,
-        // para o menu de ações (mover, pausar…), como na aba Receptivo
+        // para o menu de ações (mover, pausar…), como na aba Painel ARGUS
         travado: this.travadoEm(ramal), noRodizio: Boolean(this.travas?.noRodizio(ramal)),
         fixo: this.motivoPermanente(ramal) === 'fixo',
       };
@@ -646,6 +644,36 @@ class RodizioService {
       .filter((r) => !this.ramaisUra.has(r))
       .map((r) => linha(r, this.statusAtivo?.get(r), 'ativo', g.grupoUsuarioDesc)));
     return [...ura, ...ativo].filter(Boolean);
+  }
+
+  /** Quem a Argus disse "não logado", na URA e no Ativo (sem robôs, Digital nem contas de teste). */
+  operadoresDeslogados() {
+    const robos = new Set(this.ramaisRobos.map(String));
+    const linha = (ramal, s, local, grupo) => {
+      if (s?.classe !== Classe.OFFLINE || robos.has(ramal)) return null;
+      const nome = this.nomeNoDiretorio(ramal) ?? s.detalhe?.nome ?? null;
+      if (ehOperadorVirtual(nome) || this.foraDoQuadro(nome, grupo)) return null;
+      return { ramal, nome, grupo: grupo ?? null, local, travado: this.travadoEm(ramal), noRodizio: Boolean(this.travas?.noRodizio(ramal)) };
+    };
+    const ura = [...this.ramaisUra].map((r) => linha(r, this.statusUra.get(r), 'ura', this.grupoUraDesc ?? 'RECEPTIVO - URA'));
+    const ativo = this.gruposAtivos.flatMap((g) => (g.ramaisOperadores || []).map(String)
+      .filter((r) => !this.ramaisUra.has(r))
+      .map((r) => linha(r, this.statusAtivo?.get(r), 'ativo', g.grupoUsuarioDesc)));
+    return [...ura, ...ativo].filter(Boolean);
+  }
+
+  /** Digital, "sem supervisor" e contas de teste não entram no Painel ARGUS. */
+  foraDoQuadro(nome, grupo) {
+    return (this.cfg.quadroExcluirNomes ?? /\bteste\b/i).test(nome || '') || (this.cfg.quadroExcluirGrupos ?? /digital|sem supervisor/i).test(grupo || '');
+  }
+
+  /** @returns {string|null} null também com o diretório ainda não carregado */
+  nomeNoDiretorio(ramal) {
+    try {
+      return this.diretorio?.operadorPorRamal?.(ramal)?.nome || null;
+    } catch {
+      return null;
+    }
   }
 
   /** @returns {Promise<boolean>} true se transferiu (ou simulou, em DRY_RUN) */
@@ -1349,17 +1377,10 @@ class RodizioService {
 
   /** Para o painel: quem está no Ativo agora (para "Trazer para a URA"). */
   noAtivoAgora() {
-    const nomeDe = (ramal) => {
-      try {
-        return this.diretorio?.operadorPorRamal?.(ramal)?.nome || null;
-      } catch {
-        return null; // diretório ainda não carregado
-      }
-    };
     const robos = new Set(this.ramaisRobos.map(String));
     return this.gruposAtivos.flatMap((g) => (g.ramaisOperadores || []).map(String)
       .filter((ramal) => !robos.has(ramal) && !this.ramaisUra.has(ramal))
-      .map((ramal) => ({ ramal, nome: nomeDe(ramal), grupo: g.idGrupoUsuario, grupoDesc: g.grupoUsuarioDesc ?? null,
+      .map((ramal) => ({ ramal, nome: this.nomeNoDiretorio(ramal), grupo: g.idGrupoUsuario, grupoDesc: g.grupoUsuarioDesc ?? null,
         travado: this.travadoEm(ramal), noRodizio: Boolean(this.travas?.noRodizio(ramal)) })));
   }
 
@@ -1476,6 +1497,7 @@ class RodizioService {
       noAtivo: this.noAtivoAgora(),
       // [NOVO] tela "Operadores online"
       operadoresOnline: this.operadoresOnline(),
+      operadoresDeslogados: this.operadoresDeslogados(),
       uraCheia: this.uraCheia ? this.uraCheia.resumo() : { ligada: false, desde: null },
       panico: {
         modo: this.emModoPanico(),

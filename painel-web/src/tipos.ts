@@ -32,17 +32,17 @@ export interface SaidaDaUra { emMs: number | null; limiteMs: number; motivo: str
 /** [NOVO] onde a supervisão travou o atendente à mão */
 export type OndeTravado = 'ativo' | 'ura';
 
-/** [NOVO] quem está no Ativo agora (para "Trazer para a URA") */
-export interface OperadorNoAtivo {
+/** [NOVO] quem não está logado agora, na URA ou nos grupos do Ativo */
+export interface OperadorDeslogado {
   ramal: string;
   nome: string | null;
-  grupo: number;
-  grupoDesc: string | null;
+  grupo: string | null;
+  local: OndeTravado;
   travado: OndeTravado | null;
   noRodizio?: boolean;
 }
 
-/** [NOVO] tela "Operadores online": URA e grupos do Ativo (sem Digital nem contas de teste) */
+/** [NOVO] Painel ARGUS: URA e grupos do Ativo (sem Digital nem contas de teste) */
 export interface OperadorOnline {
   ramal: string;
   nome: string | null;
@@ -176,10 +176,9 @@ export interface SaudeRodizio {
   uptime?: number;
   dryRun?: boolean;
   uraAgora?: OperadorNaUra[];
-  /** [NOVO] quem está no Ativo agora */
-  noAtivo?: OperadorNoAtivo[];
-  /** [NOVO] tela "Operadores online" */
+  /** [NOVO] Painel ARGUS */
   operadoresOnline?: OperadorOnline[];
+  operadoresDeslogados?: OperadorDeslogado[];
   fixosPermanentes?: string[];
   /** [NOVO] Grupos de robôs da URA identificados (id, nome, quantidade de robôs) */
   gruposRobos?: Array<{ id: number; nome: string; robos: number }>;

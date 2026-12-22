@@ -1,17 +1,16 @@
 /**
- * [NOVO] Endereço de cada aba, sem # (benura.benconsig.com/receptivo). O servidor do painel
+ * [NOVO] Endereço de cada aba, sem # (benura.benconsig.com/argus). O servidor do painel
  * (src/painel/servidor.js) e o Cloudflare Pages entregam a mesma página nesses caminhos.
  * Os links antigos com # (…/#servicos) continuam abrindo a aba certa.
  */
 
-export type Aba = 'visao' | 'relatorios' | 'receptivo' | 'operadores' | 'ura' | 'esteira' | 'servicos' | 'ajuda';
+export type Aba = 'visao' | 'relatorios' | 'argus' | 'ura' | 'esteira' | 'servicos' | 'ajuda';
 
 /** Se mudar um caminho aqui, mude também ROTAS_DA_PAGINA em src/painel/servidor.js (um teste confere). */
 export const CAMINHOS: Record<Aba, string> = {
   visao: '/',
   relatorios: '/relatorios',
-  receptivo: '/receptivo',
-  operadores: '/operadores',
+  argus: '/argus',
   ura: '/robos',
   esteira: '/esteira',
   servicos: '/servicos',
@@ -21,8 +20,7 @@ export const CAMINHOS: Record<Aba, string> = {
 export const NOMES_DAS_ABAS: Record<Aba, string> = {
   visao: 'Visão geral',
   relatorios: 'Relatórios',
-  receptivo: 'Receptivo URA',
-  operadores: 'Operadores online',
+  argus: 'Painel ARGUS',
   ura: 'URA e robôs',
   esteira: 'Esteira manual',
   servicos: 'Serviços',
@@ -31,11 +29,15 @@ export const NOMES_DAS_ABAS: Record<Aba, string> = {
 
 const ABAS = Object.keys(CAMINHOS) as Aba[];
 
+/** Abas que viraram o Painel ARGUS: os links salvos continuam abrindo (veja ROTAS_ANTIGAS no servidor). */
+const ANTIGAS: Record<string, Aba> = { receptivo: 'argus', operadores: 'argus' };
+
 export function abaDoEndereco(caminho: string, hash = ''): Aba {
   const doHash = hash.replace(/^#/, '') as Aba;
   if (ABAS.includes(doHash)) return doHash;
+  if (ANTIGAS[doHash]) return ANTIGAS[doHash];
   const limpo = (caminho.replace(/\/+$/, '') || '/').toLowerCase();
-  return ABAS.find((a) => CAMINHOS[a] === limpo) ?? 'visao';
+  return ABAS.find((a) => CAMINHOS[a] === limpo) ?? ANTIGAS[limpo.slice(1)] ?? 'visao';
 }
 
 export const tituloDaAba = (aba: Aba) => `BenURA · ${NOMES_DAS_ABAS[aba]}`;

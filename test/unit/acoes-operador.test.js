@@ -160,6 +160,18 @@ test('relatório por atendente: soma livre, atendimento, outro e pausa; conta at
   assert.equal(a.pausaPct, 40);
 });
 
+test('pausa estourada: o início que oscila a cada leitura não conta a mesma pausa de novo; outra pausa conta', () => {
+  const e = new EstatisticasDia({ fusoHorario: FUSO });
+  const t0 = new Date('2026-10-22T13:00:00Z').getTime();
+  const banheiro = (t, inicio) => e.amostrar(t, { livres: 1, robosLigados: 0, operadores: [{ ramal: '202', classe: 'outro', pausa: 'BANHEIRO', statusDesde: inicio }] });
+  const estouradas = () => e.resumo().porAtendente[0].pausasEstouradas;
+  e.amostrar(t0, { livres: 1, robosLigados: 0, operadores: [{ ramal: '202', classe: 'livre' }] });
+  for (let i = 1; i <= 50; i++) banheiro(t0 + i * 5000, t0 - 6 * 60_000 + (i % 7) * 311 - 900);
+  assert.equal(estouradas(), 1);
+  banheiro(t0 + 20 * 60_000, t0 + 14 * 60_000); // outra ida, já há 6 min
+  assert.equal(estouradas(), 2);
+});
+
 test('limite da pausa: casa pelo começo do nome, sem acento nem maiúscula', () => {
   assert.equal(limiteDaPausaMin('ALMOCO 1'), 60);
   assert.equal(limiteDaPausaMin('Banheiro'), 5);

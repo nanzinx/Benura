@@ -4,7 +4,7 @@
  * derivações, quanto tempo com gente livre e nenhum robô ligado (a ociosidade
  * que o pânico causa), tempo em pânico e em cada estado do termômetro, leads
  * derivados e transbordos (webhooks 4 e 5 da Argus e [NOVO] o relatório de ligações) e pausas por tipo. Tudo
- * também por hora. [NOVO] E por atendente (aba Receptivo): tempo livre, em
+ * também por hora. [NOVO] E por atendente (aba Relatórios): tempo livre, em
  * atendimento, em outro status e em cada pausa, atendimentos, pausas estouradas,
  * maior espera livre e quando foi visto na URA. Conta só o tempo no grupo da URA
  * (o rodízio só lê o status de quem está nela). Gravado em arquivo: um reinício no
@@ -307,13 +307,17 @@ class EstatisticasDia {
     } else a.outroMs += dt;
   }
 
-  /** Conta uma vez por pausa (tipo + início) quando ela passa do limite. */
+  /**
+   * Conta uma vez por pausa quando ela passa do limite. O início (agora − tempoStatus) oscila alguns
+   * ms ou segundos a cada leitura: comparar exato contava a mesma pausa de novo (329 num dia só).
+   * Outra pausa do mesmo tipo que estoure começa, no mínimo, um limite inteiro depois desta.
+   */
   conferirPausaEstourada(a, agora, pausa, statusDesde) {
     const limite = limiteDaPausaMin(pausa);
     if (limite == null || statusDesde == null || agora - statusDesde <= limite * 60_000) return;
-    const chave = `${pausa}|${statusDesde}`;
-    if (a.pausaContada === chave) return;
-    a.pausaContada = chave;
+    const [tipo, desde] = String(a.pausaContada ?? '').split('|');
+    if (tipo === pausa && statusDesde - Number(desde) < limite * 60_000) return;
+    a.pausaContada = `${pausa}|${statusDesde}`;
     a.pausasEstouradas += 1;
   }
 

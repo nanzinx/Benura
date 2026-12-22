@@ -88,6 +88,9 @@ export function ordenarOperadores<T extends { ramal: string; nome: string | null
     || String(a.nome ?? a.ramal).localeCompare(String(b.nome ?? b.ramal), 'pt-BR'));
 }
 
+/** Segundos desde um horário ISO (null = sem horário). */
+export const segundosDesde = (iso: string | null | undefined, agora: number) => (iso ? Math.max(0, (agora - new Date(iso).getTime()) / 1000) : null);
+
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** [NOVO] Limite (min) da pausa pelo tipo da Argus: casa pelo começo do nome, sem acento ("ALMOÇO 1" → almoço). */

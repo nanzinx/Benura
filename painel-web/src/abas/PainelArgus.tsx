@@ -1,5 +1,5 @@
 /**
- * [NOVO] Operadores online: a tela da Argus com o Receptivo URA e os grupos do Ativo (sem o Digital
+ * [NOVO] Painel ARGUS (era Operadores online e Receptivo URA): a tela da Argus com o Receptivo URA e os grupos do Ativo (sem o Digital
  * nem as contas de teste). Estado com as cores da Argus, tempo no status correndo a cada segundo,
  * filtros por estado, local e grupo, busca e duas visões: todos juntos (a tabela da Argus, que
  * classifica pela coluna clicada) ou em blocos por grupo.
@@ -7,17 +7,22 @@
 
 import { clsx } from 'clsx';
 import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Coffee, Headset, Lock, PhoneCall, Search, UserCheck, UsersRound, X } from 'lucide-react';
-import { useEffect, useMemo, useState, type ComponentType } from 'react';
+import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { AcoesAtendente } from '../componentes/AcoesAtendente';
-import { useVisao } from '../dados';
-import { cronometro } from '../formatos';
+import { AlocarTodosNoAtivo } from '../componentes/AlocarTodosNoAtivo';
+import { Deslogados } from '../componentes/Deslogados';
+import { Pausas } from '../componentes/Pausas';
+import { StatusUra } from '../componentes/StatusUra';
+import { useMetricasHoje, useVisao } from '../dados';
+import { cronometro, horaCurta, limiteDaPausa, segundosDesde } from '../formatos';
 import {
   classificar, contarPorTom, filtrarOperadores, gruposDaLista, NOMES_DOS_TONS, ordenarPorGrupo, origemDaLigacao,
   proximaOrdem, tomDoEstado, type Coluna, type Filtro, type Ordem, type TomDoEstado,
 } from '../operadores-online';
-import type { OperadorOnline } from '../tipos';
-import { Cartao, Esqueleto, Segmentado, Vazio } from '../ui/base';
-import { AlocarTodosNoAtivo } from './Receptivo';
+import { textoDaSaida } from '../saida-da-ura';
+import type { OperadorNaUra, OperadorOnline } from '../tipos';
+import { Cartao, Esqueleto, Segmentado, Selo, Vazio } from '../ui/base';
+import { DEFINICOES } from './Visao';
 
 function useAgora() {
   const [agora, setAgora] = useState(() => Date.now());
@@ -52,8 +57,6 @@ const TONS: TomDoEstado[] = ['livre', 'atendimento', 'pausa', 'outro'];
 
 const iniciais = (nome: string | null, ramal: string) =>
   (nome ? nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') : ramal.slice(-2));
-
-const segundos = (iso: string | null, agora: number) => (iso ? Math.max(0, (agora - new Date(iso).getTime()) / 1000) : null);
 
 function Estado({ o }: { o: OperadorOnline }) {
   const tom = tomDoEstado(o);
@@ -92,13 +95,13 @@ function Avatar({ o }: { o: OperadorOnline }) {
 
 /** Tempo no status: correndo, e mais forte quando passa de 10 min (pausa longa, ligação longa). */
 function Tempo({ o, agora }: { o: OperadorOnline; agora: number }) {
-  const s = segundos(o.desde, agora);
+  const s = segundosDesde(o.desde, agora);
   if (s == null) return <span className="text-slate-400">—</span>;
   const longo = s >= 600 && tomDoEstado(o) !== 'livre';
   return <span className={clsx('font-mono text-sm tabular-nums', longo ? 'font-bold text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200')}>{cronometro(s)}</span>;
 }
 
-function Contador({ tom, valor, ativo, aoClicar }: { tom: TomDoEstado; valor: number; ativo: boolean; aoClicar: () => void }) {
+function Contador({ tom, valor, nota, ativo, aoClicar }: { tom: TomDoEstado; valor: number; nota?: ReactNode; ativo: boolean; aoClicar: () => void }) {
   const { Icone, cartao } = COR[tom];
   return (
     <button
@@ -113,6 +116,7 @@ function Contador({ tom, valor, ativo, aoClicar }: { tom: TomDoEstado; valor: nu
         <Icone className={clsx('size-4', cartao)} aria-hidden />
       </div>
       <div className={clsx('mt-1 text-3xl font-bold tabular-nums', cartao)}>{valor}</div>
+      <div className="min-h-5 text-sm text-slate-500 dark:text-slate-400">{nota}</div>
     </button>
   );
 }
@@ -128,12 +132,12 @@ function BarraDoGrupo({ lista }: { lista: OperadorOnline[] }) {
   );
 }
 
-/** O mesmo menu ⋮ da aba Receptivo: trazer para a URA, mandar para o Ativo, pausar, deslogar… */
+/** Menu ⋮ de cada pessoa: trazer para a URA, mandar para o Ativo, pausar, deslogar… */
 function Acoes({ o }: { o: OperadorOnline }) {
   return <AcoesAtendente a={{ ramal: o.ramal, nome: o.nome, onde: o.local, classe: o.classe, pausa: o.pausa, travado: o.travado, noRodizio: o.noRodizio }} />;
 }
 
-/** Fixo e travado à mão, como na aba Receptivo. */
+/** Fixo e travado à mão. */
 function Marcas({ o }: { o: OperadorOnline }) {
   return (
     <>
@@ -148,7 +152,33 @@ function Marcas({ o }: { o: OperadorOnline }) {
   );
 }
 
-function Linha({ o, agora }: { o: OperadorOnline; agora: number }) {
+type NaUra = Map<string, OperadorNaUra>;
+
+/** Embaixo do estado de cada livre na URA: quanto falta para voltar ao Ativo, ou por que não volta. */
+function Saida({ o, naUra, agora }: { o: OperadorOnline; naUra: NaUra; agora: number }) {
+  const u = o.local === 'ura' && o.classe === 'livre' ? naUra.get(o.ramal) : undefined;
+  const saida = u && textoDaSaida(u.saida, u.livreDesde, agora);
+  if (!saida) return null;
+  return (
+    <span title={saida.dica} className={clsx('mt-0.5 block cursor-help text-xs font-medium tabular-nums',
+      saida.tom === 'alerta' ? 'text-amber-700 dark:text-amber-300' : saida.tom === 'info' ? 'text-azul-700 dark:text-azul-300' : 'text-slate-500 dark:text-slate-400')}>
+      {saida.texto}
+    </span>
+  );
+}
+
+/** Um número da URA agora ou hoje. */
+function Numero({ rotulo, valor, nota, dica }: { rotulo: string; valor: ReactNode; nota?: ReactNode; dica?: string }) {
+  return (
+    <div title={dica} className={clsx('min-w-0 px-4 py-3', dica && 'cursor-help')}>
+      <dt className="rotulo">{rotulo}</dt>
+      <dd className="text-xl font-bold tabular-nums">{valor}</dd>
+      <dd className="text-xs text-slate-500 dark:text-slate-400">{nota}</dd>
+    </div>
+  );
+}
+
+function Linha({ o, agora, naUra }: { o: OperadorOnline; agora: number; naUra: NaUra }) {
   const tom = tomDoEstado(o);
   return (
     <li className="relative grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-slate-50 sm:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_90px_100px_36px] dark:hover:bg-noite-800/60">
@@ -163,7 +193,7 @@ function Linha({ o, agora }: { o: OperadorOnline; agora: number }) {
         </div>
       </div>
       <div className="col-span-3 flex min-w-0 items-center justify-between gap-2 sm:col-span-1 sm:block">
-        <Estado o={o} />
+        <div className="min-w-0"><Estado o={o} /><Saida o={o} naUra={naUra} agora={agora} /></div>
         <span className="sm:hidden"><Origem o={o} /></span>
       </div>
       <div className="hidden sm:block"><Tempo o={o} agora={agora} /></div>
@@ -193,7 +223,7 @@ const COLUNAS: { id: Exclude<Coluna, 'argus'>; texto: string; classe: string }[]
 ];
 
 /** Todos juntos, como na Argus. Clicar no cabeçalho classifica por ele. */
-function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline[]; agora: number; ordem: Ordem; aoOrdenar: (c: Coluna) => void }) {
+function TabelaUnica({ itens, agora, naUra, ordem, aoOrdenar }: { itens: OperadorOnline[]; agora: number; naUra: NaUra; ordem: Ordem; aoOrdenar: (c: Coluna) => void }) {
   return (
     <table className="w-full table-fixed border-collapse text-sm">
       <thead>
@@ -233,7 +263,7 @@ function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline
               </div>
             </td>
             <td className="hidden truncate px-3 py-3 text-slate-600 md:table-cell dark:text-slate-300">{o.grupo ?? '—'}</td>
-            <td className="px-1 py-3 sm:px-3"><Estado o={o} /></td>
+            <td className="px-1 py-3 sm:px-3"><Estado o={o} /><Saida o={o} naUra={naUra} agora={agora} /></td>
             <td className="px-1 py-3 whitespace-nowrap sm:px-3"><Tempo o={o} agora={agora} /></td>
             <td className="hidden px-3 py-3 md:table-cell"><Origem o={o} /></td>
             <td className="py-1 pr-1 text-right sm:pr-3"><Acoes o={o} /></td>
@@ -244,13 +274,16 @@ function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline
   );
 }
 
-export function Operadores() {
+export function PainelArgus() {
   const { data: v } = useVisao();
+  const { data: m } = useMetricasHoje();
   const agora = useAgora();
   const [filtro, setFiltro] = useState<Filtro>({ busca: '', tom: null, local: 'todos', grupo: null });
   const [visao, setVisao] = useState<'juntos' | 'grupo'>('juntos');
   const [ordem, setOrdem] = useState<Ordem>({ coluna: 'argus', inverso: false });
-  const todos = v?.servicos.rodizio.dados?.operadoresOnline;
+  const r = v?.servicos.rodizio.dados;
+  const todos = r?.operadoresOnline;
+  const naUra: NaUra = useMemo(() => new Map((r?.uraAgora ?? []).map((u) => [u.ramal, u])), [r]);
   const lista = useMemo(() => todos ?? [], [todos]);
   const contagem = useMemo(() => contarPorTom(filtrarOperadores(lista, { ...filtro, tom: null })), [lista, filtro]);
   const visiveis = useMemo(() => {
@@ -261,7 +294,21 @@ export function Operadores() {
   const porGrupo = useMemo(() => gruposDaLista(visiveis).map((g) => ({ ...g, itens: visiveis.filter((o) => (o.grupo ?? '—') === g.grupo) })), [visiveis]);
 
   if (!v) return <Esqueleto className="h-96 w-full" />;
-  if (!todos) return <Vazio>O rodízio ainda não mandou a lista de operadores (ele precisa estar rodando e atualizado).</Vazio>;
+  if (!r || !todos) {
+    return <Cartao titulo="Painel ARGUS"><Vazio>O rodízio não está respondendo (ou a automação está desligada). Veja a aba Serviços.</Vazio></Cartao>;
+  }
+
+  const estourando = lista.filter((o) => {
+    const limite = limiteDaPausa(o.pausa, r.pausasLimitesMin);
+    return limite != null && (segundosDesde(o.desde, agora) ?? 0) > limite * 60;
+  }).length;
+  const espera = r.termometro?.esperaSeg ?? m?.esperaLivresSeg ?? null;
+  const logadosNaUra = lista.filter((o) => o.local === 'ura');
+  const notas: Partial<Record<TomDoEstado, ReactNode>> = {
+    livre: `${logadosNaUra.filter((o) => o.classe === 'livre').length} na URA`,
+    atendimento: `${logadosNaUra.filter((o) => o.classe === 'atendimento').length} na URA`,
+    pausa: estourando ? <span className="font-semibold text-red-700 dark:text-red-300">{estourando} acima do limite</span> : 'ninguém acima do limite',
+  };
 
   const mudar = (p: Partial<Filtro>) => setFiltro((f) => ({ ...f, ...p }));
   const temFiltro = filtro.busca || filtro.tom || filtro.local !== 'todos' || filtro.grupo;
@@ -270,7 +317,13 @@ export function Operadores() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold"><UsersRound className="size-5 text-azul-600 dark:text-azul-400" aria-hidden />Operadores online</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight">Painel ARGUS</h1>
+            <StatusUra />
+            {r.retencaoAtivo?.ativa && (
+              <Selo tom="alerta">Todos no Ativo desde {horaCurta(r.retencaoAtivo.desde)}{r.retencaoAtivo.por ? ` · ${r.retencaoAtivo.por}` : ''}</Selo>
+            )}
+          </div>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Receptivo URA e grupos do Ativo, ao vivo · <b className="tabular-nums text-slate-700 dark:text-slate-200">{lista.length}</b> logado(s)
           </p>
@@ -279,15 +332,24 @@ export function Operadores() {
           <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <Clock className="size-3.5" aria-hidden />O tempo é o mesmo da tela da Argus (tempo no status)
           </span>
-          {v.servicos.rodizio.dados && <AlocarTodosNoAtivo r={v.servicos.rodizio.dados} />}
+          <AlocarTodosNoAtivo r={r} />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {TONS.map((t) => (
-          <Contador key={t} tom={t} valor={contagem[t]} ativo={filtro.tom === t} aoClicar={() => mudar({ tom: filtro.tom === t ? null : t })} />
+          <Contador key={t} tom={t} valor={contagem[t]} nota={notas[t]} ativo={filtro.tom === t} aoClicar={() => mudar({ tom: filtro.tom === t ? null : t })} />
         ))}
       </div>
+
+      <dl className="cartao grid grid-cols-2 gap-px p-0! lg:grid-cols-4">
+        <Numero rotulo="Humanos na URA" valor={logadosNaUra.length} nota={`${logadosNaUra.filter((o) => o.fixo).length} fixo(s)`} />
+        <Numero rotulo="Espera dos livres" valor={espera != null ? `${espera} s` : '–'} nota="por ligação, na URA"
+          dica="Quanto, em média, os humanos livres esperam por uma ligação (últimos 5 min). É o que move o status automático da URA." />
+        <Numero rotulo="Leads derivados hoje" valor={m?.leadsDerivadosHoje ?? '–'} dica={DEFINICOES.leads}
+          nota={m?.filaClienteMediaSeg != null ? `o cliente esperou ${m.filaClienteMediaSeg} s na fila` : undefined} />
+        <Numero rotulo="Transbordos hoje" valor={m?.transbordosHoje ?? '–'} nota="callbacks gerados" />
+      </dl>
 
       <Cartao className="p-0!">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between dark:border-noite-700">
@@ -344,7 +406,7 @@ export function Operadores() {
           {!visiveis.length ? (
             <div className="p-4"><Vazio>{lista.length ? 'Ninguém com esse filtro.' : 'Ninguém logado na URA nem no Ativo agora.'}</Vazio></div>
           ) : visao === 'juntos' ? (
-            <TabelaUnica itens={visiveis} agora={agora} ordem={ordem} aoOrdenar={(c) => setOrdem((o) => proximaOrdem(o, c))} />
+            <TabelaUnica itens={visiveis} agora={agora} naUra={naUra} ordem={ordem} aoOrdenar={(c) => setOrdem((o) => proximaOrdem(o, c))} />
           ) : (
             porGrupo.map((g) => (
               <section key={g.grupo} className="pt-2">
@@ -358,13 +420,18 @@ export function Operadores() {
                 </header>
                 <div className="pt-2"><Cabecalho /></div>
                 <ul className="divide-y divide-slate-100 dark:divide-noite-800">
-                  {g.itens.map((o) => <Linha key={o.ramal} o={o} agora={agora} />)}
+                  {g.itens.map((o) => <Linha key={o.ramal} o={o} agora={agora} naUra={naUra} />)}
                 </ul>
               </section>
             ))
           )}
         </div>
       </Cartao>
+
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Pausas r={r} agora={agora} />
+        <Deslogados lista={r.operadoresDeslogados ?? []} />
+      </div>
     </div>
   );
 }

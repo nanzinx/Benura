@@ -55,6 +55,7 @@ test('operadores online: URA e Ativo com status, sem Digital, teste, robô nem d
   assert.equal(lista[2].pausa, 'Almoço');
   assert.ok(Date.now() - new Date(lista[2].desde).getTime() >= 600_000);
   assert.ok(svc.resumo().operadoresOnline.length === 3);
+  assert.deepEqual(svc.operadoresDeslogados().map((o) => `${o.ramal}:${o.local}:${o.grupo}`), ['303:ativo:GABRIEL - COMERCIAL']);
 });
 
 test('operadores online: não relê dentro do intervalo, e 0 desliga a leitura', async () => {

@@ -1,5 +1,5 @@
 /**
- * [NOVO] Aba Receptivo: quanto falta para cada livre da URA voltar ao Ativo, ou por que ele não
+ * [NOVO] Painel ARGUS: quanto falta para cada livre da URA voltar ao Ativo, ou por que ele não
  * volta (fixo, travado à mão, conta de supervisor, sem grupo do Ativo). A regra é a do rodízio
  * (src/domain/rodizio.js: saidaDaUra); aqui só o relógio anda entre uma leitura e outra.
  */
