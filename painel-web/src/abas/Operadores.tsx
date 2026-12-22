@@ -11,8 +11,8 @@ import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { useVisao } from '../dados';
 import { cronometro } from '../formatos';
 import {
-  classificar, contarPorTom, filtrarOperadores, gruposDaLista, NOMES_DOS_TONS, ordenarPorGrupo, origemDaLigacao, pausaDeDescanso,
-  proximaOrdem, tempoPorExtenso, tomDoEstado, type Coluna, type Filtro, type Ordem, type TomDoEstado,
+  classificar, contarPorTom, filtrarOperadores, gruposDaLista, NOMES_DOS_TONS, ordenarPorGrupo, origemDaLigacao,
+  proximaOrdem, tomDoEstado, type Coluna, type Filtro, type Ordem, type TomDoEstado,
 } from '../operadores-online';
 import type { OperadorOnline } from '../tipos';
 import { Cartao, Esqueleto, Segmentado, Vazio } from '../ui/base';
@@ -56,12 +56,12 @@ const segundos = (iso: string | null, agora: number) => (iso ? Math.max(0, (agor
 function Estado({ o }: { o: OperadorOnline }) {
   const tom = tomDoEstado(o);
   return (
-    <span className={clsx('inline-flex max-w-full items-center gap-1.5 truncate rounded-md px-2 py-1 text-xs font-semibold ring-1 ring-inset', COR[tom].pilula)}>
+    <span className={clsx('inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ring-1 ring-inset', COR[tom].pilula)}>
       <span className={clsx('relative flex size-2 shrink-0')}>
         {tom === 'atendimento' && <span className={clsx('absolute inline-flex size-full animate-ping rounded-full opacity-60', COR[tom].ponto)} />}
         <span className={clsx('relative inline-flex size-2 rounded-full', COR[tom].ponto)} />
       </span>
-      <span className="truncate">{o.estado ?? NOMES_DOS_TONS[tom]}</span>
+      <span className="min-w-0 break-words sm:truncate">{o.estado ?? NOMES_DOS_TONS[tom]}</span>
     </span>
   );
 }
@@ -159,20 +159,11 @@ function Cabecalho() {
   );
 }
 
-/** O estado preenchido, com as cores da tela da Argus. */
-function corCheia(o: OperadorOnline) {
-  const tom = tomDoEstado(o);
-  if (tom === 'livre') return 'bg-emerald-600 text-white';
-  if (tom === 'atendimento') return 'bg-rose-600 text-white';
-  if (tom === 'outro') return 'bg-lime-700 text-white';
-  return pausaDeDescanso(o.pausa) ? 'bg-yellow-300 text-yellow-950' : 'bg-amber-500 text-amber-950';
-}
-
 const COLUNAS: { id: Exclude<Coluna, 'argus'>; texto: string; classe: string }[] = [
-  { id: 'grupo', texto: 'Grupo', classe: 'hidden md:table-cell' },
-  { id: 'nome', texto: 'Nome do operador', classe: '' },
-  { id: 'estado', texto: 'Estado', classe: 'w-28 sm:w-52' },
-  { id: 'tempo', texto: 'Tempo', classe: 'w-24 sm:w-40' },
+  { id: 'nome', texto: 'Operador', classe: '' },
+  { id: 'grupo', texto: 'Grupo', classe: 'hidden w-56 md:table-cell' },
+  { id: 'estado', texto: 'Estado', classe: 'w-32 sm:w-52' },
+  { id: 'tempo', texto: 'Tempo', classe: 'w-24 sm:w-28' },
   { id: 'origem', texto: 'Origem', classe: 'hidden w-32 md:table-cell' },
 ];
 
@@ -192,7 +183,7 @@ function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline
                 <button type="button" onClick={() => aoOrdenar(c.id)}
                   className={clsx('flex w-full cursor-pointer items-center gap-1.5 px-3 py-2.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-noite-800',
                     ativa ? 'text-azul-700 dark:text-azul-300' : 'text-slate-600 dark:text-slate-300')}>
-                  <span className="truncate">{c.id === 'nome' ? <>Nome<span className="hidden sm:inline"> do operador</span></> : c.texto}</span>
+                  <span className="truncate">{c.texto}</span>
                   <Seta className={clsx('size-3.5 shrink-0', !ativa && 'opacity-40')} aria-hidden />
                 </button>
               </th>
@@ -201,25 +192,26 @@ function TabelaUnica({ itens, agora, ordem, aoOrdenar }: { itens: OperadorOnline
         </tr>
       </thead>
       <tbody>
-        {itens.map((o) => {
-          const s = segundos(o.desde, agora);
-          return (
-            <tr key={o.ramal} className="odd:bg-slate-50 hover:bg-azul-50 dark:odd:bg-noite-800/40 dark:hover:bg-noite-800">
-              <td className="hidden truncate px-3 py-2 text-slate-600 md:table-cell dark:text-slate-300">{o.grupo ?? '—'}</td>
-              <td className="px-3 py-2">
-                <div className="font-medium break-words sm:truncate" title={`Ramal ${o.ramal}`}>{o.nome ?? `Ramal ${o.ramal}`}</div>
-                <div className="truncate text-xs text-slate-500 md:hidden dark:text-slate-400">{o.grupo}</div>
-              </td>
-              <td className={clsx('px-1.5 py-2 text-center text-xs font-semibold sm:text-sm', corCheia(o))}>
-                <div className="break-words sm:truncate" title={o.estado ?? undefined}>{o.estado ?? NOMES_DOS_TONS[tomDoEstado(o)]}</div>
-              </td>
-              <td className="px-3 py-2 whitespace-nowrap tabular-nums">
-                {s == null ? '—' : <><span className="sm:hidden">{cronometro(s)}</span><span className="hidden sm:inline">{tempoPorExtenso(s)}</span></>}
-              </td>
-              <td className="hidden px-3 py-2 md:table-cell">{origemDaLigacao(o)}</td>
-            </tr>
-          );
-        })}
+        {itens.map((o) => (
+          <tr key={o.ramal} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50 dark:border-noite-800 dark:hover:bg-noite-800/60">
+            <td className="relative py-3 pr-2 pl-4">
+              <span className={clsx('absolute inset-y-2 left-0 w-1 rounded-r', COR[tomDoEstado(o)].barra)} aria-hidden />
+              <div className="flex items-center gap-3">
+                <span className="hidden sm:block"><Avatar o={o} /></span>
+                <div className="min-w-0">
+                  <div className="font-semibold break-words sm:truncate">{o.nome ?? `Ramal ${o.ramal}`}</div>
+                  <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    <span className="md:hidden">{o.grupo}</span><span className="hidden md:inline">Ramal {o.ramal}</span>
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td className="hidden truncate px-3 py-3 text-slate-600 md:table-cell dark:text-slate-300">{o.grupo ?? '—'}</td>
+            <td className="px-1 py-3 sm:px-3"><Estado o={o} /></td>
+            <td className="px-3 py-3 whitespace-nowrap"><Tempo o={o} agora={agora} /></td>
+            <td className="hidden px-3 py-3 md:table-cell"><Origem o={o} /></td>
+          </tr>
+        ))}
       </tbody>
     </table>
   );

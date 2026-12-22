@@ -69,18 +69,6 @@ export function proximaOrdem(atual: Ordem, coluna: Coluna): Ordem {
   return atual.inverso ? { coluna: 'argus', inverso: false } : { coluna, inverso: true };
 }
 
-/** 282 → "4 min 42 seg", como na Argus. */
-export function tempoPorExtenso(seg: number): string {
-  const s = Math.max(0, Math.floor(seg));
-  const dois = (n: number) => String(n).padStart(2, '0');
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return h ? `${h} h ${dois(m)} min ${dois(s % 60)} seg` : `${m} min ${dois(s % 60)} seg`;
-}
-
-/** Pausa de descanso é amarela; a de trabalho (LIGAÇÃO - WPP, RETENÇÃO…), laranja. */
-export const pausaDeDescanso = (pausa: string | null) => /almoco|banheiro|lanche|cafe|descanso|intervalo|particular/.test(sem(pausa ?? ''));
-
 /** Blocos por grupo (a URA primeiro), cada um em ordem de nome. */
 export function ordenarPorGrupo(lista: OperadorOnline[]): OperadorOnline[] {
   return [...lista].sort((a, b) => Number(a.local !== 'ura') - Number(b.local !== 'ura') || comparar(a.grupo, b.grupo) || porNome(a, b));

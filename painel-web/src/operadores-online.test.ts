@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classificar, contarPorTom, filtrarOperadores, gruposDaLista, ordenarPorGrupo, origemDaLigacao, origemLegivel, pausaDeDescanso, proximaOrdem, tempoPorExtenso, tomDoEstado } from './operadores-online';
+import { classificar, contarPorTom, filtrarOperadores, gruposDaLista, ordenarPorGrupo, origemDaLigacao, origemLegivel, proximaOrdem, tomDoEstado } from './operadores-online';
 import type { OperadorOnline } from './tipos';
 
 const op = (ramal: string, classe: OperadorOnline['classe'], extra: Partial<OperadorOnline> = {}): OperadorOnline => ({
@@ -49,11 +49,6 @@ describe('operadores online', () => {
     const um = proximaOrdem({ coluna: 'argus', inverso: false }, 'tempo');
     const dois = proximaOrdem(um, 'tempo');
     expect([um, dois, proximaOrdem(dois, 'tempo')]).toEqual([{ coluna: 'tempo', inverso: false }, { coluna: 'tempo', inverso: true }, { coluna: 'argus', inverso: false }]);
-  });
-
-  it('tempo e pausas como na Argus', () => {
-    expect([282, 3, 3909].map(tempoPorExtenso)).toEqual(['4 min 42 seg', '0 min 03 seg', '1 h 05 min 09 seg']);
-    expect(['Almoço', 'Banheiro', 'LIGAÇÃO - WPP', 'RETENÇÃO'].map(pausaDeDescanso)).toEqual([true, true, false, false]);
   });
 
   it('origem legível', () => {
