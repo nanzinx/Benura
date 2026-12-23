@@ -70,6 +70,8 @@ test('[NOVO] tetosDoMapa: de 10 em 10 robôs, sem os de fila por "URA sem livre"
   };
   const motivos = { '4+|1-10|normal': { semLivre: 3, carencia: 2 }, '4+|11-20|normal': { juntas: 3 } };
   assert.deepEqual(tetosDoMapa(mapa, motivos), { 1: 10, 2: 30, 3: null, '4+': 10 });
-  assert.equal(tetosDoMapa(mapa)['4+'], null, 'sem os motivos, nem a menor faixa ficou na meta: não sabe');
+  assert.equal(tetosDoMapa(mapa)['4+'], 40, 'sem os motivos, nem a menor faixa ficou na meta: o limite baixo');
+  const ruim = (l) => ({ [`${l}|1-10|calma`]: { leads: 90, fila: 10 } });
+  assert.deepEqual(tetosDoMapa({ ...ruim(1), ...ruim(2) }), { 1: 10, 2: 20, 3: null, '4+': null });
   assert.deepEqual(tetosDoMapa(undefined), { 1: null, 2: null, 3: null, '4+': null });
 });

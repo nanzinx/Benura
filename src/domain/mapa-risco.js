@@ -138,6 +138,10 @@ function celulas(mapa, { status = null } = {}) {
 const FAIXAS_DO_TETO = Object.freeze(['1-10', '11-20', '21-30', '31-40', '41+']);
 /** [NOVO] Callbacks de fila que menos robôs não evitariam: fora da conta do teto. */
 const FORA_DO_TETO = Object.freeze(['semLivre', 'carencia']);
+/** [NOVO] Nem a menor faixa na meta: o teto não some, vale este limite baixo (sobe com a URA parada, tetoComEspera). */
+const TETO_FORA_DA_META = Object.freeze({ 1: 10, 2: 20, 3: 30, '4+': 40 });
+/** [NOVO] Quanto o teto sobe a cada degrau de espera sem derivação. */
+const DEGRAU_DO_TETO = 10;
 /** A meta do mapa: 1 callback de fila a cada 200 leads. */
 const META_FILA = 0.005;
 
@@ -146,7 +150,8 @@ const META_FILA = 0.005;
  * de livres (1, 2, 3, 4+), anda das faixas de 10 em 10 robôs, das menores para as maiores, sem contar os de
  * fila por "URA sem livre" e "carência" (`motivos`), pula as com pouca amostra e para na primeira fora da
  * meta. O teto é o fim da última faixa na meta.
- * null = sem teto (a faixa 41+ ficou na meta) ou o mapa ainda não sabe (sem amostra, ou nem a menor na meta).
+ * [NOVO] Fora da meta já na primeira faixa com amostra: TETO_FORA_DA_META (antes ficava sem teto nenhum).
+ * null = sem teto (a faixa 41+ ficou na meta) ou o mapa ainda não sabe (sem amostra).
  * @returns {Record<'1'|'2'|'3'|'4+', number|null>}
  */
 function tetosDoMapa(mapa, motivos = {}) {
@@ -161,19 +166,33 @@ function tetosDoMapa(mapa, motivos = {}) {
       soma[r].fila += Math.max(0, (v.fila ?? 0) - fora);
     }
     let ate = null;
+    let foraDaMeta = false;
     for (const f of FAIXAS_DO_TETO) {
       const total = soma[f].leads + soma[f].fila;
       if (total < AMOSTRA_MINIMA) continue;
-      if (soma[f].fila / total > META_FILA) break;
+      if (soma[f].fila / total > META_FILA) {
+        foraDaMeta = true;
+        break;
+      }
       ate = f;
     }
-    // 41+ na meta: sem teto; nenhuma faixa na meta (antes de sair dela): o mapa ainda não sabe
-    tetos[livres] = ate && ate !== '41+' ? Number(ate.split('-')[1]) : null;
+    // 41+ na meta: sem teto; sem amostra: o mapa ainda não sabe
+    if (ate) tetos[livres] = ate === '41+' ? null : Number(ate.split('-')[1]);
+    else tetos[livres] = foraDaMeta ? TETO_FORA_DA_META[livres] : null;
   }
   return tetos;
 }
 
+/**
+ * [NOVO] O teto com a URA parada: a cada `degrauMs` com gente livre e nenhuma derivação, +10 robôs. Uma
+ * derivação (ou a URA sem livre) zera a espera e o teto volta à base. degrauMs 0 = não sobe.
+ */
+function tetoComEspera(teto, paradaMs, degrauMs) {
+  if (!(degrauMs > 0) || !(paradaMs > 0)) return teto;
+  return teto + DEGRAU_DO_TETO * Math.floor(paradaMs / degrauMs);
+}
+
 module.exports = {
-  tetosDoMapa,
+  tetosDoMapa, tetoComEspera,
   faixaDeLivres, faixaDeRobos, chave, anotar, somarMapas, celulas, trocarMotivo, somarMotivos, FAIXAS_LIVRES, FAIXAS_ROBOS, STATUS, AMOSTRA_MINIMA, MOTIVOS_FILA,
 };

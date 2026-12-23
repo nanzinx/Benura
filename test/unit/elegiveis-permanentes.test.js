@@ -119,6 +119,29 @@ test('[NOVO] teto do mapa: só com o botão ligado, pelos livres (4 ou mais = 4+
   assert.equal(svc.tetoDoMapaPara(1), null);
 });
 
+test('[NOVO] teto do mapa: sobe 10 a cada 30 s com a URA parada; derivação, URA agressiva ou sem livre voltam à base', () => {
+  const svc = Object.create(RodizioService.prototype);
+  const t0 = 1_000_000;
+  let status = 'calma';
+  Object.assign(svc, {
+    papel: 'robos', retrato: { tetosDoMapa: { 1: 10, 2: 20 } }, cfg: { robosTetoSubirMs: 30_000 }, tetoDoMapa: { ligado: () => true },
+    ramaisRobos: Array.from({ length: 58 }, (_, i) => String(i)), comLivreDesde: t0, ultimoAtendimentoUraEm: t0 - 600_000,
+    statusAtualDaUra: () => status,
+  });
+  assert.deepEqual([0, 29, 30, 60, 90].map((s) => svc.tetoDoMapaPara(1, t0 + s * 1000)), [10, 10, 20, 30, 40], 'conta de quando há livre, não da última derivação antiga');
+  assert.equal(svc.tetoDoMapaPara(2, t0 + 3_600_000), 58, 'até o total de robôs');
+  status = 'agressiva';
+  assert.equal(svc.tetoDoMapaPara(1, t0 + 90_000), 10);
+  status = 'calma';
+  svc.ultimoAtendimentoUraEm = t0 + 80_000;
+  assert.equal(svc.tetoDoMapaPara(2, t0 + 90_000), 20, 'derivou há 10 s');
+  svc.comLivreDesde = null;
+  assert.equal(svc.tetoDoMapaPara(1, t0 + 900_000), 10);
+  svc.comLivreDesde = t0;
+  svc.cfg.robosTetoSubirMs = 0;
+  assert.equal(svc.tetoDoMapaPara(1, t0 + 900_000), 10, '0 = não sobe');
+});
+
 test('[NOVO] subida dos robôs: o último livre atende no meio, para de ligar e reavalia', async () => {
   const { Classe: C } = require('../../src/domain/rodizio');
   const svc = Object.create(RodizioService.prototype);

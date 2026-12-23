@@ -309,12 +309,12 @@ test('[NOVO] separado: a correção do raio-x vai do de robôs ao mapa de risco 
   const { estatisticasRemotas } = require('../../src/rodizio/separacao');
   const { metodosDaSeparacao } = require('../../src/rodizio/rodizio.separacao');
   const eventos = [];
-  estatisticasRemotas({ por: (e) => eventos.push(e) }).corrigirCallbackNoMapa('ligacao:9', false);
-  assert.deepEqual(eventos.map(({ tipo, chave, invisivel }) => ({ tipo, chave, invisivel })), [{ tipo: 'callback-mapa', chave: 'ligacao:9', invisivel: false }]);
+  estatisticasRemotas({ por: (e) => eventos.push(e) }).corrigirCallbackNoMapa('ligacao:9', false, 'carencia');
+  assert.deepEqual(eventos.map(({ tipo, chave, invisivel, motivo }) => ({ tipo, chave, invisivel, motivo })), [{ tipo: 'callback-mapa', chave: 'ligacao:9', invisivel: false, motivo: 'carencia' }]);
   const aplicadas = [];
-  const pessoas = { ...metodosDaSeparacao, estatisticas: { corrigirCallbackNoMapa: (c, i) => aplicadas.push([c, i]) } };
+  const pessoas = { ...metodosDaSeparacao, estatisticas: { corrigirCallbackNoMapa: (...a) => aplicadas.push(a) } };
   pessoas.aplicarEventoDosRobos(eventos[0]);
-  assert.deepEqual(aplicadas, [['ligacao:9', false]]);
+  assert.deepEqual(aplicadas, [['ligacao:9', false, 'carencia']]);
 });
 
 /** Os dois serviços de verdade, com o mesmo arquivo do filtro (salvo na URA PORT 3 quando os dois iniciaram). */
