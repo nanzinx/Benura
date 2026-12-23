@@ -131,9 +131,10 @@ function montarRetrato(svc, agora) {
     ts: agora,
     ramaisUra: ramais,
     ramaisRobos: [...svc.ramaisRobos].map(String),
+    // todos os grupos, com os ramais: o filtro escolhido no painel é do de robôs
+    robosPorGrupo: svc.todosGruposRobos ?? [],
     gruposRobos: (svc.gruposRobosAgora || []).map((g) => ({ id: g.id, nome: g.nome, robos: g.robos ?? g.ramais?.length ?? 0 })),
     gruposRobosDisponiveis: (svc.gruposRobosDisponiveis || []).map((g) => ({ id: g.id, nome: g.nome, robos: g.robos ?? g.ramais?.length ?? 0 })),
-    grupoRobos: svc.grupoRobos?.resumo() ?? null,
     permanentes: [...svc.permanentes].map(String),
     status: ramais.filter((r) => svc.statusUra.has(r)).map((r) => [r, statusParaOsRobos(svc.statusUra.get(r))]),
     saiEm: Object.fromEntries(ramais.map((r) => [r, svc.saidaPrevista(r, agora)]).filter(([, t]) => t != null)),
@@ -148,16 +149,29 @@ function montarRetrato(svc, agora) {
   };
 }
 
+/** Por quanto tempo vale a leitura que o de robôs fez depois de mover robôs (o de pessoas relê a cada 30 s). */
+const LEITURA_PROPRIA_MS = 60_000;
+
+/** Os robôs do retrato, com o filtro daqui. */
+function aplicarRobosDoRetrato(svc, retrato, recebidoEm) {
+  if (Array.isArray(retrato.robosPorGrupo) && retrato.robosPorGrupo.length) {
+    const lidosAqui = recebidoEm - (svc.gruposLidosAquiEm || 0) < LEITURA_PROPRIA_MS;
+    svc.aplicarGruposDeRobos(lidosAqui ? svc.todosGruposRobos : retrato.robosPorGrupo);
+    return;
+  }
+  // o de pessoas ainda não leu os grupos (ou é de uma versão anterior)
+  if (Array.isArray(retrato.ramaisRobos) && retrato.ramaisRobos.length) svc.ramaisRobos = retrato.ramaisRobos.map(String);
+  if (Array.isArray(retrato.gruposRobos) && retrato.gruposRobos.length) svc.gruposRobosAgora = retrato.gruposRobos;
+  if (Array.isArray(retrato.gruposRobosDisponiveis) && retrato.gruposRobosDisponiveis.length) svc.gruposRobosDisponiveis = retrato.gruposRobosDisponiveis;
+}
+
 /** O de robôs passa a ver a URA pelo retrato. */
 function aplicarRetrato(svc, retrato, recebidoEm) {
   if (!retrato || !Array.isArray(retrato.ramaisUra)) return;
   svc.retrato = retrato;
   svc.retratoRecebidoEm = recebidoEm;
   svc.ramaisUra = new Set(retrato.ramaisUra.map(String));
-  if (Array.isArray(retrato.ramaisRobos) && retrato.ramaisRobos.length) svc.ramaisRobos = retrato.ramaisRobos.map(String);
-  if (Array.isArray(retrato.gruposRobos)) svc.gruposRobosAgora = retrato.gruposRobos;
-  if (Array.isArray(retrato.gruposRobosDisponiveis)) svc.gruposRobosDisponiveis = retrato.gruposRobosDisponiveis;
-  if (retrato.grupoRobos) svc.grupoRobosRemoto = retrato.grupoRobos;
+  aplicarRobosDoRetrato(svc, retrato, recebidoEm);
   svc.permanentes = new Set((retrato.permanentes ?? []).map(String));
   svc.statusUra = new Map((retrato.status ?? []).map(([r, s]) => [String(r), s]));
   svc.saidas = new Map(Object.entries(retrato.saiEm ?? {}).map(([r, t]) => [String(r), Number(t)]));

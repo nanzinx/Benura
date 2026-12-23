@@ -158,6 +158,8 @@ function RodizioRobos({ r }: { r: SaudeRodizio }) {
     : null;
   const gruposDisponiveis = r.gruposRobosDisponiveis?.length ? r.gruposRobosDisponiveis : (r.gruposRobos || []);
   const grupoEscolhido = r.grupoRobos?.grupoId ?? null;
+  const comRobos = gruposDisponiveis.filter((g) => g.robos > 0);
+  const grupoVazio = comRobos.length ? gruposDisponiveis.find((g) => g.id === grupoEscolhido && !g.robos) : undefined;
 
   const escolher = async (novo: ModoRobos) => {
     if (novo === modo || mutacao.isPending) return;
@@ -237,6 +239,11 @@ function RodizioRobos({ r }: { r: SaudeRodizio }) {
             Mover robôs
           </Botao>
         </div>
+      )}
+      {grupoVazio && (
+        <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 dark:bg-amber-950/60 dark:text-amber-100">
+          O grupo ativo ({grupoVazio.nome}) está sem robôs, então o BenURA não tem o que ligar. Os robôs estão em {comRobos.map((g) => `${g.nome} (${g.robos})`).join(', ')}: troque o "Grupo ativo".
+        </p>
       )}
       {modalTransferir && (
         <ModalTransferirRobos

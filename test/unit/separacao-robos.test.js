@@ -9,6 +9,7 @@ const { RodizioService } = require('../../src/rodizio/rodizio.service');
 const { Interruptor } = require('../../src/rodizio/interruptor');
 const { StatusUra } = require('../../src/rodizio/status-ura');
 const { Classe } = require('../../src/domain/rodizio');
+const { aplicarResposta } = require('../../src/rodizio/separacao');
 const { loggerNulo } = require('../../src/utils/logger');
 
 const TEMPO_MIN = 180_000;
@@ -314,4 +315,64 @@ test('[NOVO] separado: a correção do raio-x vai do de robôs ao mapa de risco 
   const pessoas = { ...metodosDaSeparacao, estatisticas: { corrigirCallbackNoMapa: (c, i) => aplicadas.push([c, i]) } };
   pessoas.aplicarEventoDosRobos(eventos[0]);
   assert.deepEqual(aplicadas, [['ligacao:9', false]]);
+});
+
+/** Os dois serviços de verdade, com o mesmo arquivo do filtro (salvo na URA PORT 3 quando os dois iniciaram). */
+function doisServicos() {
+  const argus = [
+    { idGrupoUsuario: 2, idTipoGrupo: 1, grupoUsuarioDesc: 'RECEPTIVO - URA', ramaisOperadores: ['201'] },
+    { idGrupoUsuario: 10, idTipoGrupo: 2, grupoUsuarioDesc: 'URA PORT - 1', ramaisOperadores: [] },
+    { idGrupoUsuario: 30, idTipoGrupo: 2, grupoUsuarioDesc: 'URA PORT - 3', ramaisOperadores: ['900', '901'] },
+  ];
+  const client = {
+    listarGrupos: async () => structuredClone(argus),
+    transferirOperador: async (ramal, destino) => {
+      for (const g of argus) g.ramaisOperadores = g.ramaisOperadores.filter((r) => r !== ramal);
+      argus.find((g) => g.idGrupoUsuario === destino).ramaisOperadores.push(ramal);
+    },
+  };
+  const cfg = { ...CFG, grupoUraId: 2, gruposRobosIds: [], gruposRobosNomes: ['URA PORT'], gruposAtivosIds: [1] };
+  const p = pessoas().svc;
+  const r = robos().svc;
+  for (const svc of [p, r]) {
+    Object.assign(svc, { client, cfg });
+    svc.grupoRobos.definir(30);
+  }
+  const trocar = () => aplicarResposta(p, r.receberRetrato({ retrato: p.retratoDaUra() }));
+  return { p, r, argus, trocar };
+}
+
+test('separado: mover os robôs e o filtro pelo painel vale na hora no de robôs, e o de pessoas não devolve o grupo antigo', async () => {
+  const { p, r, trocar } = doisServicos();
+  await p.atualizarGrupos();
+  trocar();
+  assert.deepEqual(r.ramaisRobos, ['900', '901']);
+
+  await r.transferirRobosDeGrupo({ grupoOrigemId: 30, grupoDestinoId: 10 });
+  assert.equal(r.grupoRobos.grupoId, 10);
+  assert.deepEqual([r.gruposRobosAgora[0].id, r.ramaisRobos], [10, ['900', '901']], 'na hora, sem esperar o de pessoas reler');
+  trocar(); // o retrato ainda traz os grupos de antes da troca
+  assert.deepEqual([r.gruposRobosAgora[0].id, r.ramaisRobos], [10, ['900', '901']]);
+
+  await p.atualizarGrupos();
+  r.gruposLidosAquiEm = 0; // passou o tempo em que vale a leitura do de robôs
+  trocar();
+  assert.deepEqual([r.gruposRobosAgora[0].id, r.ramaisRobos], [10, ['900', '901']], 'o filtro é o do de robôs');
+  await p.atualizarGrupos();
+  assert.deepEqual(p.ramaisRobos, ['900', '901'], 'o de pessoas segue o filtro do de robôs (rede de segurança)');
+});
+
+test('separado: robôs movidos pela Argus e só o filtro trocado no painel; reiniciar o de robôs também acha os robôs', async () => {
+  const { p, r, argus, trocar } = doisServicos();
+  argus[1].ramaisOperadores = argus[2].ramaisOperadores.splice(0);
+  await p.atualizarGrupos();
+  trocar();
+  assert.deepEqual(r.ramaisRobos, [], 'filtro na URA PORT 3, vazia');
+  await r.definirGrupoRobos(10);
+  assert.deepEqual(r.ramaisRobos, ['900', '901']);
+  trocar();
+  assert.deepEqual([r.gruposRobosAgora[0].id, r.ramaisRobos], [10, ['900', '901']]);
+  r.ramaisRobos = []; // reiniciou
+  trocar();
+  assert.deepEqual(r.ramaisRobos, ['900', '901']);
 });
