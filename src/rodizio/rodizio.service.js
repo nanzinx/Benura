@@ -134,6 +134,10 @@ class RodizioService {
     this.ramaisUra = new Set(); // humanos na URA (do grupo + movidos)
     this.ramaisRobos = [];
     this.gruposRobosAgora = [];
+    /** todos os grupos de robôs, com os ramais (sem o filtro do painel) */
+    this.todosGruposRobos = [];
+    /** no de robôs: quando ele mesmo releu os grupos, depois de uma mudança pelo painel */
+    this.gruposLidosAquiEm = 0;
     /** ramal → { classe, ts, doWebhook } */
     this.statusUra = new Map();
     this.statusAtivo = new Map(); // [NOVO] tela "Operadores online": último status de quem está no Ativo
@@ -258,35 +262,7 @@ class RodizioService {
     this.esquecerMovidosForaDaUra(naUra);
     this.ramaisUra = new Set([...naUra, ...Object.keys(this.movidos)]);
 
-    const todosRobos = gruposDosRobos(grupos, {
-      ids: this.cfg.gruposRobosIds,
-      nomes: this.cfg.gruposRobosNomes,
-    });
-    this.gruposRobosDisponiveis = todosRobos.map((g) => ({ id: g.id, nome: g.nome, robos: g.ramais.length }));
-
-    const grupoEscolhidoId = this.grupoRobos?.grupoId ?? null;
-    let robosAtivos = todosRobos;
-    if (grupoEscolhidoId != null) {
-      const match = todosRobos.filter((g) => g.id === grupoEscolhidoId);
-      if (match.length > 0) {
-        robosAtivos = match;
-      } else {
-        this.log.aviso(`Grupo de robôs selecionado (${grupoEscolhidoId}) não encontrado entre os grupos de robôs; usando todos.`);
-      }
-    }
-
-    this.ramaisRobos = robosAtivos.flatMap((g) => g.ramais).map(String);
-
-    const novosGrupos = robosAtivos.map((g) => ({ id: g.id, nome: g.nome, robos: g.ramais.length }));
-    const chaveAnterior = (this.gruposRobosAgora || []).map((g) => `${g.id}:${g.nome}`).sort().join('|');
-    const chaveNova = novosGrupos.map((g) => `${g.id}:${g.nome}`).sort().join('|');
-    const mudou = chaveAnterior !== chaveNova;
-    this.gruposRobosAgora = novosGrupos;
-
-    if (mudou && novosGrupos.length) {
-      const desc = novosGrupos.map((g) => `${g.nome} (${g.robos})`).join(', ');
-      this.log.info(`robôs agora em: ${desc}`);
-    }
+    this.aplicarGruposDeRobos(this.gruposDeRobosEm(grupos));
 
     this.gruposAtivos = grupos.filter((g) => g.idTipoGrupo === TipoGrupo.OPERACIONAL
       && g.idGrupoUsuario !== this.cfg.grupoUraId
@@ -295,6 +271,55 @@ class RodizioService {
     this.log.debug(`Grupos: URA=${this.ramaisUra.size} robôs=${this.ramaisRobos.length} ativos=${this.gruposAtivos.length}`);
     await this.atualizarPermanentes();
     await this.sincronizarRobos();
+  }
+
+  /** Os grupos de robôs (URA PORT…) na lista da Argus, com os ramais de cada um. */
+  gruposDeRobosEm(grupos) {
+    return gruposDosRobos(grupos, { ids: this.cfg.gruposRobosIds, nomes: this.cfg.gruposRobosNomes });
+  }
+
+  /**
+   * O grupo de robôs escolhido no painel (null = todos). Quem guarda é o serviço dos robôs: o de pessoas
+   * segue o que ele responde, e só usa o arquivo (lido ao iniciar) até a primeira resposta.
+   */
+  filtroDeRobos() {
+    const remoto = this.papel === 'pessoas' ? this.resumoDosRobosRemoto?.grupoRobos : null;
+    return (remoto ?? this.grupoRobos)?.grupoId ?? null;
+  }
+
+  /** Guarda todos os grupos de robôs e separa os que valem agora, pelo filtro do painel. */
+  aplicarGruposDeRobos(todos) {
+    this.todosGruposRobos = todos;
+    this.gruposRobosDisponiveis = todos.map((g) => ({ id: g.id, nome: g.nome, robos: g.ramais.length }));
+
+    const filtro = this.filtroDeRobos();
+    const escolhidos = filtro != null ? todos.filter((g) => g.id === filtro) : todos;
+    const sumiu = filtro != null && !escolhidos.length ? filtro : null;
+    if (sumiu != null && sumiu !== this.filtroSumido) {
+      this.log.aviso(`Grupo de robôs selecionado (${filtro}) não encontrado entre os grupos de robôs; usando todos.`);
+    }
+    this.filtroSumido = sumiu;
+    const robosAtivos = sumiu != null ? todos : escolhidos;
+    this.ramaisRobos = robosAtivos.flatMap((g) => g.ramais).map(String);
+
+    const novosGrupos = robosAtivos.map((g) => ({ id: g.id, nome: g.nome, robos: g.ramais.length }));
+    const chave = (lista) => (lista || []).map((g) => `${g.id}:${g.nome}`).sort().join('|');
+    const mudou = chave(this.gruposRobosAgora) !== chave(novosGrupos);
+    this.gruposRobosAgora = novosGrupos;
+    if (mudou && novosGrupos.length) {
+      this.log.info(`robôs agora em: ${novosGrupos.map((g) => `${g.nome} (${g.robos})`).join(', ')}`);
+    }
+  }
+
+  /**
+   * Relê os grupos depois de uma mudança pelo painel. No de robôs os grupos vêm no retrato do de pessoas, que
+   * pode levar até um ciclo para ver a mudança: lê direto da Argus e fica com esta leitura por um tempo.
+   */
+  async relerGruposDosRobos() {
+    if (this.papel !== 'robos') return this.atualizarGrupos();
+    this.aplicarGruposDeRobos(this.gruposDeRobosEm(await this.client.listarGrupos()));
+    this.gruposLidosAquiEm = Date.now();
+    return undefined;
   }
 
   /**
@@ -312,7 +337,7 @@ class RodizioService {
       const descAntes = antes ? `grupo ${antes}` : 'todos (automático)';
       const descNovo = novo ? `grupo ${novo}` : 'todos (automático)';
       this.log.aviso(`Robôs: filtro de grupo ${descAntes} → ${descNovo} pelo painel${por ? ` (${por})` : ''}.`);
-      await this.atualizarGrupos();
+      await this.relerGruposDosRobos();
       if (this.ramaisRobos.length) await this.robos.sincronizar(this.ramaisRobos);
       this.avaliarRobos?.().catch?.((e) => this.log.erro(`Falha ao avaliar robôs após mudar grupo: ${e.message}`));
     }
@@ -388,7 +413,7 @@ class RodizioService {
       this.grupoRobos.definir(destinoId, por);
     }
 
-    await this.atualizarGrupos();
+    await this.relerGruposDosRobos();
     if (this.ramaisRobos.length) await this.robos.sincronizar(this.ramaisRobos);
 
     return {
@@ -1549,7 +1574,7 @@ class RodizioService {
         robos: g.robos ?? g.ramais?.length ?? 0,
       })),
       // [NOVO] grupo de robôs manualmente selecionado (ou null para todos/automático)
-      grupoRobos: this.grupoRobos?.resumo() ?? this.grupoRobosRemoto ?? null,
+      grupoRobos: this.grupoRobos?.resumo() ?? null,
       // [NOVO] no de pessoas, os robôs como o benura-robos disse na última resposta
       ...(this.papel === 'pessoas' && this.resumoDosRobosRemoto ? this.resumoDosRobosRemoto : {}),
       // [NOVO] a Argus vista por este serviço nos últimos 15 min (painel, aba Serviços)
