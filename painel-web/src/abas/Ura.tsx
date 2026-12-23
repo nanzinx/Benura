@@ -192,7 +192,7 @@ function RodizioRobos({ r }: { r: SaudeRodizio }) {
         </div>
         <div className="flex gap-6 text-right">
           <div><span className="rotulo block">Ligados agora</span><b className="text-2xl tabular-nums">{robos?.ligados ?? '–'}</b><span className="text-sm text-slate-500"> / {robos?.total ?? '–'}</span></div>
-          {modo === 'automatico' && <TetoSugerido livres={r.termometro?.livresAgora} ligados={robos?.ligados} aplicado={Boolean(r.tetoDoMapa?.ligado)} />}
+          {modo === 'automatico' && <TetoSugerido livres={r.termometro?.livresAgora} ligados={robos?.ligados} aplicado={Boolean(r.tetoDoMapa?.ligado)} valendo={r.tetoDoMapa?.agora} />}
           {modo === 'automatico' && (
             <div title="Robôs por humano livre: pela taxa real de derivação e a meta do status da URA">
               <span className="rotulo block">Por livre</span>
@@ -533,6 +533,7 @@ export function Ura() {
                 : 'O teto do mapa aparece só como sugestão e não muda os robôs.'}>
             <p>Com os livres de agora, até quantos robôs ficou na meta (1 callback de fila a cada 200 leads) nos últimos 30 dias. Ligado, o automático para ali, mesmo que a conta por livre dê mais.</p>
             <p>Sem amostra suficiente, ou com 41+ robôs na meta, não há teto: vale a conta de sempre. Só no modo automático.</p>
+            <p>Se nem com poucos robôs ficou na meta, começa baixo: 10 robôs com 1 livre, 20 com 2, 30 com 3 e 40 com 4 ou mais. Com gente livre e nenhuma ligação derivando, o teto sobe 10 robôs a cada 30 s; quando alguém recebe uma ligação, volta ao começo. Na URA agressiva não sobe.</p>
             <p>Com 2 ou mais <b>fixos</b> livres, todos livres há 2 min ou mais, o teto não vale: fica a regra de sempre (na calma, todos os robôs). Quem não é fixo não conta: sai da URA pelo ocioso.</p>
             {r.tetoDoMapa.tetos && <p>Tetos agora: {Object.entries(r.tetoDoMapa.tetos).map(([l, t]) => `${l} livre(s): ${t ?? 'sem teto'}`).join(' · ')}.</p>}
             </Interruptor>
@@ -591,10 +592,14 @@ export function Ura() {
  * [NOVO] Etapa 2 do mapa de risco, só sugestão: com os livres de agora, até quantos robôs ficou na meta
  * nos últimos 30 dias (aba Relatórios → mapa). Não muda os robôs: é para comparar com o automático.
  */
-function TetoSugerido({ livres, ligados, aplicado }: { livres: number | null | undefined; ligados: number | null | undefined; aplicado: boolean }) {
+function TetoSugerido({ livres, ligados, aplicado, valendo }: { livres: number | null | undefined; ligados: number | null | undefined; aplicado: boolean; valendo?: number | null }) {
   const { data } = useRelatorioPeriodo(30);
-  const { teto, ponto } = tetoSugerido(pontosDoTeto(data?.mapaRisco, data?.motivosMapa), livres);
+  const sugerido = tetoSugerido(pontosDoTeto(data?.mapaRisco, data?.motivosMapa), livres);
   const semLivre = livres == null || livres < 1;
+  // [NOVO] aplicado: o número é o que o automático usa agora (com o limite baixo e a subida da URA parada)
+  const doServidor = aplicado && !semLivre && valendo != null;
+  const teto = doServidor ? valendo : sugerido.teto;
+  const { ponto } = sugerido;
   const texto = !data?.mapaRisco || semLivre ? '–' : teto == null ? '?' : teto === Infinity ? 'sem teto' : `até ${teto}`;
   const acima = teto != null && teto !== Infinity && ligados != null && ligados > teto;
   // [NOVO] a linha de baixo diz por que não há número: sem livre, pouca amostra ou fora da meta desde a menor faixa
@@ -603,6 +608,8 @@ function TetoSugerido({ livres, ligados, aplicado }: { livres: number | null | u
       : teto === Infinity ? 'nada a cortar' : aplicado ? 'aplicado' : 'só sugestão';
   const dica = semLivre
     ? 'Sem gente livre agora: o automático já desliga os robôs.'
+    : doServidor
+      ? 'O automático não passa deste número. Com gente livre e nenhuma ligação derivando, ele sobe aos poucos; quando alguém recebe uma ligação, volta ao começo.'
     : teto == null
       ? `O mapa ainda não sabe o teto com ${livres >= 4 ? '4 ou mais livres' : `${livres} livre(s)`}: ${ponto?.parou ? `nem ${ponto.parou} robôs ficou na meta` : 'pouca amostra'} nos últimos 30 dias. Sem teto, vale a conta de sempre.`
       : `Com ${livres >= 4 ? '4 ou mais livres' : `${livres} livre(s)`}, até onde ficou na meta (1 callback de fila a cada 200 leads) nos últimos 30 dias. ${aplicado ? 'Aplicado: o automático não passa dele.' : 'Só sugestão: não muda os robôs.'}`;

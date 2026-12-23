@@ -238,7 +238,8 @@ function estatisticasRemotas(fila) {
       return true;
     },
     // [NOVO] o raio-x (aqui, no de robôs) corrige o tipo do callback no mapa de risco do de pessoas
-    corrigirCallbackNoMapa: (chave, invisivel) => fila.por({ tipo: 'callback-mapa', chave, invisivel, ts: Date.now() }),
+    // e leva o motivo (carência e URA sem livre ficam fora da conta do teto)
+    corrigirCallbackNoMapa: (chave, invisivel, motivo = null) => fila.por({ tipo: 'callback-mapa', chave, invisivel, motivo, ts: Date.now() }),
     registrarDerivacao() {},
     amostrar() {},
     carregar() {},

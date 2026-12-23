@@ -17,7 +17,7 @@ const MOTIVO_NO_MAPA = Object.freeze({
 });
 const { robosPorLivrePelaTaxa, roboMinutos, CALCULO_PADRAO } = require('../domain/robos-por-taxa');
 const { dataLocal } = require('../utils/datas');
-const { tetosDoMapa } = require('../domain/mapa-risco');
+const { tetosDoMapa, tetoComEspera } = require('../domain/mapa-risco');
 
 /** [NOVO] De quanto em quanto tempo o teto do mapa (30 dias) é recalculado. */
 const TETO_DO_MAPA_MS = 5 * 60_000;
@@ -91,6 +91,7 @@ const metodosDosRobos = {
 
   async aplicarDecisaoDosRobos() {
     if (this.desligandoAutomacao) return undefined;
+    if (this.robosDesligadosPeloPainel() || this.emModoPanico()) this.comLivreDesde = null; // a espera do teto recomeça no automático
     // [NOVO] "Desligados" no painel: os parados saem na hora, os em ligação ao terminar; ninguém liga.
     if (this.robosDesligadosPeloPainel()) {
       this.excessoDesde = null;
@@ -112,6 +113,7 @@ const metodosDosRobos = {
     });
     this.registrarMudancaDeLivres(livres, alvo);
     this.ultimosLivres = livres;
+    this.comLivreDesde = livres > 0 ? (this.comLivreDesde ?? agora) : null;
     // Desde quando há robôs demais com gente livre (a redução parcial espera isso se confirmar).
     this.excessoDesde = excesso && acao !== AcaoRobos.DESLIGAR ? (this.excessoDesde ?? agora) : null;
     if (acao === AcaoRobos.DESLIGAR) await this.robos.reduzir(this.ramaisRobos, alvo, motivo);
@@ -521,7 +523,17 @@ const metodosDosRobos = {
   tetoDoMapaPara(livres, agora = Date.now()) {
     if (!this.tetoDoMapaLigado() || !(livres >= 1)) return null;
     const teto = this.tetosDoMapaAgora(agora)?.[livres >= 4 ? '4+' : String(Math.floor(livres))];
-    return Number.isFinite(teto) && teto > 0 ? teto : null;
+    if (!Number.isFinite(teto) || teto <= 0) return null;
+    return Math.min(tetoComEspera(teto, this.uraParadaMs(agora), this.cfg?.robosTetoSubirMs ?? 0), Math.max(teto, this.ramaisRobos?.length ?? 0));
+  },
+
+  /**
+   * [NOVO] Há quanto tempo a URA tem gente livre e nenhuma ligação deriva (o teto do mapa sobe com isso).
+   * 0 sem livre e na URA agressiva (callback há pouco ou ligação chegando rápido): aí o teto não sobe.
+   */
+  uraParadaMs(agora = Date.now()) {
+    if (this.comLivreDesde == null || this.statusAtualDaUra() === 'agressiva') return 0;
+    return Math.max(0, agora - Math.max(this.comLivreDesde, this.ultimoAtendimentoUraEm ?? 0));
   },
 
   bloqueioEmLigacaoLigado() {
