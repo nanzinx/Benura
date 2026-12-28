@@ -12,6 +12,7 @@ import { useComandoUra, useGrupoRobos, useModoRobos, useRelatorioPeriodo, useRis
 import { pontosDoTeto, tetoSugerido } from '../mapa-risco';
 import { dataBr, horaCurta, motivoLegivel } from '../formatos';
 import { descreverCalculo } from '../calculo-robos';
+import { BotaoFlyerUra } from '../componentes/FlyerUra';
 import { StatusUra } from '../componentes/StatusUra';
 import { ativarAvisos, avisosAtivos } from '../notificacoes';
 import type { ModoRobos, SaudeRodizio } from '../tipos';
@@ -559,6 +560,7 @@ export function Ura() {
             resumo={cheia?.ligada
               ? `Quem atender no Ativo sobe para a URA, sem olhar meta ou venda. Ligada desde ${horaCurta(cheia.desde)}.`
               : 'Rodízio normal: só sobe quem bateu a meta, vendeu hoje ou é fixo.'}
+            rodape={cheia?.ligada ? <div className="mt-3"><BotaoFlyerUra /></div> : undefined}
             aoLigar={{ botao: 'Ligar a URA cheia', titulo: 'Ligar a URA cheia?', texto: 'Qualquer operador do Ativo que atender uma ligação sobe para a URA. Ninguém sobe só por estar no Ativo.' }}>
             <p>A regra do ocioso continua valendo: quem fica livre o tempo todo volta ao Ativo e sobe de novo ao atender lá.</p>
             <p>Desligada: só sobe quem é elegível (meta de ontem, venda hoje ou fixo). Vale até desligar ou virar o dia.</p>

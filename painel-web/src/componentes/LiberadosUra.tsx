@@ -11,7 +11,7 @@ import { clsx } from 'clsx';
 import { Check, ChevronDown, Copy, Crown, RefreshCw, Send, Settings2 } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { api } from '../api';
-import { useLiberadosUra } from '../dados';
+import { useLiberadosUra, useVisao } from '../dados';
 import { agoraEmSegundos, dataBr, reais } from '../formatos';
 import {
   contagem, contarPorStatus, corDoAvatar, diasDeOperacao, faltaAte, filtrarRanking, iniciais, larguraBarra, pctInteiro, reaisInteiros, textoDiferenca, type FiltroRanking,
@@ -20,6 +20,7 @@ import { semAcesso, usePode } from '../sessao';
 import type { RegistroLiberados, ResumoLiberados, VendedorLiberados } from '../tipos';
 import { Botao, ComoFunciona, Esqueleto, Segmentado, Selo, useAberto, Vazio } from '../ui/base';
 import { useRetorno } from '../ui/retorno';
+import { BotaoFlyerUra } from './FlyerUra';
 
 const AVATARES = [
   'bg-azul-100 text-azul-700 dark:bg-noite-700 dark:text-azul-300',
@@ -82,6 +83,8 @@ function Faixa({ r, reg, aberto, alternar, idConteudo }: { r: ResumoLiberados; r
   const deHoje = r.dia === r.hoje;
   const falta = useContagem(deHoje && Boolean(ok));
   const { copiado, copiar } = useCopiar();
+  const { data: v } = useVisao();
+  const cheia = Boolean(v?.servicos.rodizio.dados?.uraCheia?.ligada); // todos na URA hoje: o flyer em destaque
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <button type="button" onClick={alternar} aria-expanded={aberto} aria-controls={idConteudo}
@@ -104,13 +107,12 @@ function Faixa({ r, reg, aberto, alternar, idConteudo }: { r: ResumoLiberados; r
       )}
       {reg && !ok && <p className="min-w-0 truncate text-sm text-amber-800 dark:text-amber-300" title={reg.motivo}>{reg.motivo}</p>}
       {ok?.aviso && <p className="min-w-0 truncate text-sm text-amber-800 dark:text-amber-300" title={ok.aviso}>{ok.aviso}</p>}
-      {ok?.texto && (
-        <span className="ml-auto flex items-center gap-3">
-          {deHoje && falta > 0 && <span className="hidden text-xs text-slate-500 sm:inline dark:text-slate-400">até {HORA_DO_COMUNICADO}: faltam <b className="tabular-nums">{contagem(falta)}</b></span>}
-          <Botao variante="secundario" className="min-h-9 py-1.5" icone={copiado ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-            onClick={() => copiar(ok.texto ?? '')}>{copiado ? 'Copiado' : 'Copiar comunicado'}</Botao>
-        </span>
-      )}
+      <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
+          {ok?.texto && deHoje && falta > 0 && <span className="hidden text-xs text-slate-500 sm:inline dark:text-slate-400">até {HORA_DO_COMUNICADO}: faltam <b className="tabular-nums">{contagem(falta)}</b></span>}
+          {deHoje && <BotaoFlyerUra destaque={cheia} />}
+          {ok?.texto && <Botao variante="secundario" className="min-h-9 py-1.5" icone={copiado ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+            onClick={() => copiar(ok.texto ?? '')}>{copiado ? 'Copiado' : 'Copiar comunicado'}</Botao>}
+      </span>
     </header>
   );
 }
