@@ -54,7 +54,7 @@ export function Deslogados({ lista }: { lista: OperadorDeslogado[] }) {
                       <Lock className="size-3" aria-hidden /> Travado
                     </span>
                   )}
-                  <AcoesAtendente a={{ ramal: o.ramal, nome: o.nome, onde: o.local, classe: 'offline', travado: o.travado, noRodizio: o.noRodizio }} />
+                  <AcoesAtendente a={{ ramal: o.ramal, nome: o.nome, onde: o.local, classe: 'offline', travado: o.travado, noRodizio: o.noRodizio, fixo: o.fixo, fixoPainel: o.fixoPainel }} />
                 </li>
               ))}
             </ul>

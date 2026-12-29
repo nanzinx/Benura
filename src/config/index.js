@@ -528,6 +528,8 @@ function carregarConfig(overrides = {}) {
     // até "Retomar rodízio da URA". O rodízio grava, o roteador lê.
     arquivoRetencao: env('RETENCAO_ATIVO_FILE', path.join(DADOS, 'state-retencao-ativo.json')),
     // [NOVO] quem a supervisão mexeu à mão pelo painel: o rodízio e o roteador respeitam até liberar (ou virar o dia)
+    // [NOVO] quem o painel tornou fixo na URA (ou tirou dos fixos): vale até alguém trocar
+    arquivoFixosDoPainel: env('FIXOS_PAINEL_FILE', path.join(DADOS, 'state-fixos-painel.json')),
     arquivoTravas: env('TRAVAS_MANUAIS_FILE', path.join(DADOS, 'state-travas-manuais.json')),
     // [NOVO] Agenda: o painel desliga a automação a esta hora e religa àquela, de segunda a sexta
     // (vazio = sem agenda). Só religa o que ela mesma desligou.

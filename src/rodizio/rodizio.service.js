@@ -91,10 +91,12 @@ class RodizioService {
     panico = null, fixos = null, termometro = null, statusDaUra = null, estatisticas = null, retencao = null, travas = null,
     modoRobos = null, contasSupervisores = null, papel = 'tudo', ligacaoRobos = null, robosDeEmergencia = null,
     grupoRobos = null, regraDoFixo = null, tetoDoMapa = null, bloqueioEmLigacao = null,
+    fixosPainel = null, fixosDaBase = null,
   }) {
     Object.assign(this, {
       client, transferencias, robos, repositorio, cfg, log: logger, diretorio, elegiveis, uraCheia, ajuste, panico, fixos,
       termometro, statusDaUra, estatisticas, retencao, travas, modoRobos, contasSupervisores, regraDoFixo, tetoDoMapa, bloqueioEmLigacao,
+      fixosPainel, fixosDaBase,
     });
     this.grupoRobos = grupoRobos || new GrupoRobos({ arquivo: cfg?.arquivoGrupoRobos ?? null, logger: this.log });
     this.gruposRobosDisponiveis = [];
@@ -575,7 +577,8 @@ class RodizioService {
 
   /** Só quem é elegível (meta de ontem, venda hoje ou fixo) sobe; os demais nem são lidos. */
   podeIrParaUra(ramal) {
-    return !this.elegiveis || this.elegiveis.permite(ramal) || Boolean(this.travas?.noRodizio(ramal));
+    return !this.elegiveis || this.elegiveis.permite(ramal) || Boolean(this.travas?.noRodizio(ramal))
+      || Boolean(this.fixosUra?.has(String(ramal))); // [NOVO] virou fixo pelo painel depois da carga do dia
   }
 
   /**
@@ -656,7 +659,7 @@ class RodizioService {
         desde: desdeDoStatus(s), origem: d.origem ?? null,
         // para o menu de ações (mover, pausar…), como na aba Painel ARGUS
         travado: this.travadoEm(ramal), noRodizio: Boolean(this.travas?.noRodizio(ramal)),
-        fixo: this.motivoPermanente(ramal) === 'fixo',
+        fixo: this.motivoPermanente(ramal) === 'fixo', fixoPainel: this.fixoPeloPainel(ramal),
       };
     };
     // Quem acabou de subir ainda não foi lido na URA: vale o último status dele no Ativo.
@@ -678,7 +681,8 @@ class RodizioService {
       if (s?.classe !== Classe.OFFLINE || robos.has(ramal)) return null;
       const nome = this.nomeNoDiretorio(ramal) ?? s.detalhe?.nome ?? null;
       if (ehOperadorVirtual(nome) || this.foraDoQuadro(nome, grupo)) return null;
-      return { ramal, nome, grupo: grupo ?? null, local, travado: this.travadoEm(ramal), noRodizio: Boolean(this.travas?.noRodizio(ramal)) };
+      return { ramal, nome, grupo: grupo ?? null, local, travado: this.travadoEm(ramal), noRodizio: Boolean(this.travas?.noRodizio(ramal)),
+        fixo: this.motivoPermanente(ramal) === 'fixo', fixoPainel: this.fixoPeloPainel(ramal) };
     };
     const ura = [...this.ramaisUra].map((r) => linha(r, this.statusUra.get(r), 'ura', this.grupoUraDesc ?? 'RECEPTIVO - URA'));
     const ativo = this.gruposAtivos.flatMap((g) => (g.ramaisOperadores || []).map(String)
@@ -959,6 +963,8 @@ class RodizioService {
    * do supervisor; sem ele, ao grupo de onde o roteador o tirou (se for do Ativo).
    */
   async grupoDeVolta(ramal) {
+    const daEquipe = this.fixoPeloPainel(ramal)?.grupoId; // [NOVO] a equipe escolhida no painel
+    if (daEquipe != null) return daEquipe;
     const movido = this.movidos[ramal];
     if (movido) return movido.origemGrupoId;
     const doSupervisor = await this.grupoDoSupervisor(ramal);
@@ -1398,6 +1404,61 @@ class RodizioService {
     const liberou = await this.travas?.liberar(String(ramal));
     if (liberou) this.log.aviso(`Ramal ${ramal} liberado para o rodízio pelo painel${por ? ` (${por})` : ''}.`);
     return Boolean(liberou);
+  }
+
+  // ───────────────────────── [NOVO] Tornar fixo pelo painel ─────────────────────────
+
+  /** Fixo escolhido no painel (e que ainda vale: o ramal não mudou de dono). @returns {{ equipe, grupoId, desde }|null} */
+  fixoPeloPainel(ramal) {
+    const f = this.fixosPainel?.de(ramal);
+    return f && this.fixosUra?.has(String(ramal)) ? { equipe: f.equipe, grupoId: f.grupoId, desde: f.desde } : null;
+  }
+
+  /** As equipes que o painel oferece (as fixas primeiro) e a de agora na Argus. */
+  async equipesParaFixar(ramal) {
+    await this.diretorio.atualizar();
+    const fixas = new Set((this.cfg.equipesFixasUra ?? []).map((n) => this.diretorio.supervisorPorNome(n).supervisor?.nome).filter(Boolean));
+    const equipes = this.diretorio.conferirSupervisores().supervisores
+      .map((s) => ({ nome: s.nome, grupoId: s.idGrupo, grupo: s.grupo, fixa: fixas.has(s.nome) }))
+      .sort((a, b) => Number(b.fixa) - Number(a.fixa) || a.nome.localeCompare(b.nome, 'pt-BR'));
+    const vinculo = this.diretorio.operadorPorRamal(ramal)?.vinculos.find((v) => v.idSupervisor != null);
+    return { equipes, atual: vinculo ? this.diretorio.supervisorDoVinculo(vinculo).nome ?? vinculo.nomeSupervisor : null };
+  }
+
+  /**
+   * POST /operadores/fixar: fixo na URA todo dia, até tirarem. Solta a trava do dia e já leva para a URA;
+   * se a Argus não aceitar agora, sobe quando ficar livre.
+   * @param {string|null} equipe - supervisor da equipe (o grupo do Ativo dela vira o de volta); null = a da Argus
+   */
+  async fixarNaUra(ramal, equipe, por = null) {
+    const r = String(ramal);
+    const onde = this.ondeEsta(r);
+    if (!onde) return { ok: false, erro: `ramal ${r} não é um humano da URA nem do Ativo` };
+    if (this.ehContaDeSupervisor(r)) return { ok: false, erro: 'conta de supervisor não fica na URA' };
+    const escolhida = equipe ? (await this.equipesParaFixar(r)).equipes.find((e) => e.nome === equipe) : null;
+    if (equipe && !escolhida) return { ok: false, erro: `equipe "${equipe}" não encontrada na Argus` };
+
+    await this.travas?.liberar(r);
+    await this.travas?.tirarDoRodizio(r);
+    await this.fixosPainel.fixar(r, { nome: this.nomeNoDiretorio(r), equipe: escolhida?.nome ?? null, grupoId: escolhida?.grupoId ?? null, por });
+    await this.atualizarPermanentes();
+    const quem = por ? ` (${por})` : '';
+    this.log.aviso(`Ramal ${r} fixo na URA pelo painel${quem}${escolhida ? `, equipe ${escolhida.nome}` : ''}: vale todo dia, até tirarem.`);
+    if (onde === 'ura') return { ok: true, jaEstava: true, simulado: Boolean(this.cfg.dryRun) };
+    const subiu = await this.moverParaUra(r, this.grupoNoAtivo(r));
+    if (subiu) this.avaliarRobos().catch((e) => this.log.erro(`Falha ao avaliar robôs após fixar: ${e.message}`));
+    return { ok: true, pendente: !subiu, simulado: Boolean(this.cfg.dryRun) };
+  }
+
+  /** POST /operadores/desafixar: deixa de ser fixo (também o do .env ou da equipe fixa). Fica onde está e segue o rodízio. */
+  async tirarDosFixos(ramal, por = null) {
+    const r = String(ramal);
+    const naBase = Boolean((await this.fixosDaBase?.())?.has(r));
+    if (!naBase && !this.fixosPainel.de(r)) return { ok: false, erro: `ramal ${r} não é fixo` };
+    await this.fixosPainel.tirar(r, { nome: this.nomeNoDiretorio(r), por, naBase });
+    await this.atualizarPermanentes();
+    this.log.aviso(`Ramal ${r} deixou de ser fixo na URA pelo painel${por ? ` (${por})` : ''}: segue o rodízio.`);
+    return { ok: true };
   }
 
   /** Para o painel: quem está no Ativo agora (para "Trazer para a URA"). */

@@ -40,6 +40,18 @@ export interface OperadorDeslogado {
   local: OndeTravado;
   travado: OndeTravado | null;
   noRodizio?: boolean;
+  fixo?: boolean;
+  fixoPainel?: FixoPeloPainel | null;
+}
+
+/** [NOVO] tornado fixo pelo menu do atendente (vale até alguém tirar) */
+export interface FixoPeloPainel { equipe: string | null; desde: string }
+
+/** [NOVO] POST /api/operadores/equipes */
+export interface EquipesParaFixar {
+  equipes: Array<{ nome: string; grupo: string | null; fixa: boolean }>;
+  /** o supervisor dele na Argus agora */
+  atual: string | null;
 }
 
 /** [NOVO] Painel ARGUS: URA e grupos do Ativo (sem Digital nem contas de teste) */
@@ -58,6 +70,7 @@ export interface OperadorOnline {
   travado?: OndeTravado | null;
   noRodizio?: boolean;
   fixo?: boolean;
+  fixoPainel?: FixoPeloPainel | null;
 }
 
 /** [NOVO] relatório do dia por atendente (só o tempo no grupo da URA) */
@@ -83,6 +96,8 @@ export interface ResultadoAcao {
   simulado?: boolean;
   jaEstava?: boolean;
   estavaTravado?: boolean;
+  /** fixar: ainda no Ativo, sobe quando ficar livre */
+  pendente?: boolean;
   descStatus?: string | null;
 }
 

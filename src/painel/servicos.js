@@ -36,6 +36,7 @@ const ACOES = Object.freeze([
   },
   // [NOVO] ações por atendente na aba Painel ARGUS (ramal no corpo); a lista de pausas é só leitura
   { metodo: 'POST', caminho: '/api/operadores/pausas', servico: 'rodizio', destino: '/operadores/pausas', limiteBytes: 1024, timeoutMs: 15_000 },
+  { metodo: 'POST', caminho: '/api/operadores/equipes', servico: 'rodizio', destino: '/operadores/equipes', limiteBytes: 1024, timeoutMs: 15_000 },
   ...[
     ['pausar', 'pausar um atendente'],
     ['sair-pausa', 'tirar um atendente da pausa'],
@@ -43,6 +44,8 @@ const ACOES = Object.freeze([
     ['deslogar', 'deslogar um atendente'],
     ['mover', 'mudar um atendente de grupo (Ativo/URA)'],
     ['liberar', 'liberar um atendente para o rodízio'],
+    ['fixar', 'tornar um atendente fixo na URA'],
+    ['desafixar', 'tirar um atendente dos fixos da URA'],
   ].map(([rota, nome]) => ({
     metodo: 'POST', caminho: `/api/operadores/${rota}`, servico: 'rodizio', destino: `/operadores/${rota}`,
     nome, comQuem: true, limiteBytes: 1024, timeoutMs: 15_000,

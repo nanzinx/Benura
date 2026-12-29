@@ -206,7 +206,17 @@ const TEXTOS_ACAO: Record<PedidoAcao['acao'], string> = {
   deslogar: 'Deslogado',
   mover: 'Movido',
   liberar: 'Liberado para o rodízio',
+  fixar: 'Fixo na URA todo dia, até tirar',
+  desafixar: 'Não é mais fixo, segue o rodízio',
 };
+
+export function useEquipesParaFixar(ramal: string | null) {
+  return useQuery({
+    queryKey: ['equipes', ramal],
+    queryFn: () => api.equipesParaFixar(ramal!),
+    enabled: Boolean(ramal),
+  });
+}
 
 /** [NOVO] Ações por atendente: pausar, sair da pausa, ficar disponível, deslogar, mover (com trava) e liberar. */
 export function useAcaoOperador() {
@@ -230,6 +240,7 @@ export function useAcaoOperador() {
           : `${quem} ${p.para === 'ura' ? 'veio para a URA' : 'foi para o Ativo'} e fica lá até liberar`;
       }
       if (p.acao === 'liberar' && r.estavaTravado === false) texto = `${quem} não estava travado`;
+      if (p.acao === 'fixar' && r.pendente) texto = `${quem} é fixo a partir de agora e sobe para a URA quando ficar livre`;
       avisar('ok', `${r.simulado ? '[Simulação] ' : ''}${texto}.`);
       cliente.invalidateQueries({ queryKey: ['visao'] });
     },

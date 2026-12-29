@@ -12,7 +12,7 @@
 
 const { ArquivoDeEstado } = require('../utils/persistencia-json');
 const { dataLocal, horaLocal } = require('../utils/datas');
-const { lerFixos, lerDiasOperacao, diaAnteriorComOperacao, calcular, comunicado, somarDias } = require('../domain/liberados-ura');
+const { lerFixos, juntarFixos, lerDiasOperacao, diaAnteriorComOperacao, calcular, comunicado, somarDias } = require('../domain/liberados-ura');
 
 const VERIFICAR_MS = 30_000;
 const FOTO_A_CADA_MS = 10 * 60_000;
@@ -31,9 +31,10 @@ class LiberadosUra {
    * @param {{ meta: number, fixos: string, horario: string, diasOperacao: string, arquivo: string }} deps.cfg
    * @param {string} deps.fuso
    * @param {{ notificar(aviso: object): Promise<{ ok: boolean, erro?: string }> }|null} [deps.grupo] - o webhook do grupo (null = desligado)
+   * @param {() => object} [deps.fixosDoPainel] - [NOVO] os fixos do menu do atendente (lerFixosDoPainel)
    */
-  constructor({ fonte, cfg, fuso, logger, grupo = null, agora = () => new Date() }) {
-    Object.assign(this, { fonte, cfgEnv: cfg, fuso, log: logger, grupo, agora });
+  constructor({ fonte, cfg, fuso, logger, grupo = null, agora = () => new Date(), fixosDoPainel = () => ({}) }) {
+    Object.assign(this, { fonte, cfgEnv: cfg, fuso, log: logger, grupo, agora, fixosDoPainel });
     this.repositorio = new ArquivoDeEstado({ arquivo: cfg.arquivo, logger });
     const salvo = this.repositorio.carregar() ?? {};
     this.ajustes = salvo.config ?? {};
@@ -92,7 +93,7 @@ class LiberadosUra {
 
   async gerarAgora(diaUra, por) {
     const c = this.config();
-    const fixos = lerFixos(c.fixos);
+    const fixos = juntarFixos(lerFixos(c.fixos), Object.values(this.fixosDoPainel()));
     const padrao = diaAnteriorComOperacao(diaUra, c.diasOperacao);
     // [NOVO] Colaram a esteira de um dia trabalhado mais recente (ex.: sábado): ele é o dia das vendas.
     const diaVendas = this.fonte.diaAnteriorDaEsteira?.(diaUra, padrao) ?? padrao;

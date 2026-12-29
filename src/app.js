@@ -29,7 +29,7 @@ const { criarControllers } = require('./http/controllers');
 const { criarServidor } = require('./http/server');
 const { registrarDesligamento, fecharServidor, escutar } = require('./utils/ciclo-de-vida');
 const { adquirirTravaOuEncerrar } = require('./utils/trava-processo');
-const { aguardarAutomacaoLigada, lerRetencao, lerTravas } = require('./utils/automacao');
+const { aguardarAutomacaoLigada, lerRetencao, lerTravas, lerFixosDoPainel } = require('./utils/automacao');
 const { vigiarPosse } = require('./utils/posse');
 
 /**
@@ -93,7 +93,8 @@ function criarApp(overrides) {
     diretorio,
     repositorio: new EstadoRepository({ arquivo: cfg.arquivoEstado, logger: log.filho('estado') }),
     relogio,
-    regras: cfg.regras,
+    // [NOVO] com os fixos escolhidos no painel (o rodízio grava)
+    regras: { ...cfg.regras, fixosDoPainel: () => lerFixosDoPainel(cfg.automacao.arquivoFixosDoPainel) },
     logger: log.filho('roteamento'),
     // "Alocar Todos no Ativo" (painel): ninguém sobe para a URA até retomarem o rodízio.
     retencao: () => lerRetencao(cfg.automacao.arquivoRetencao),

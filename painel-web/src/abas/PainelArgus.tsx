@@ -134,14 +134,14 @@ function BarraDeEstados({ lista, className = 'w-24' }: { lista: OperadorOnline[]
 
 /** Menu ⋮ de cada pessoa: trazer para a URA, mandar para o Ativo, pausar, deslogar… */
 function Acoes({ o }: { o: OperadorOnline }) {
-  return <AcoesAtendente a={{ ramal: o.ramal, nome: o.nome, onde: o.local, classe: o.classe, pausa: o.pausa, travado: o.travado, noRodizio: o.noRodizio }} />;
+  return <AcoesAtendente a={{ ramal: o.ramal, nome: o.nome, onde: o.local, classe: o.classe, pausa: o.pausa, travado: o.travado, noRodizio: o.noRodizio, fixo: o.fixo, fixoPainel: o.fixoPainel }} />;
 }
 
 /** Fixo e travado à mão. */
 function Marcas({ o }: { o: OperadorOnline }) {
   return (
     <>
-      {o.fixo && <span className="ml-2 rounded-md bg-amarelo-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Fixo</span>}
+      {o.fixo && <span title={o.fixoPainel ? `Fixo na URA desde ${new Date(o.fixoPainel.desde).toLocaleDateString('pt-BR')}${o.fixoPainel.equipe ? `, equipe de ${o.fixoPainel.equipe}` : ''}` : 'Fixo na URA pela configuração ou pela equipe'} className="ml-2 rounded-md bg-amarelo-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">Fixo</span>}
       {o.travado && (
         <span title={`Travado ${o.travado === 'ura' ? 'na URA' : 'no Ativo'} à mão: o rodízio não mexe até liberar`}
           className="ml-2 inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-noite-800 dark:text-slate-200">

@@ -1,17 +1,17 @@
 /**
  * [NOVO] Menu de ações de um atendente (Painel ARGUS), como no painel do receptivo da
  * Argus: pausar (tipos da própria Argus), sair da pausa, ficar disponível, mandar para o
- * Ativo / trazer para a URA (fica travado lá até liberar) e deslogar.
+ * Ativo / trazer para a URA (fica travado lá até liberar), tornar fixo na URA (todo dia, até tirar) e deslogar.
  * No computador abre ao lado do botão; no celular, como uma folha no rodapé.
  * Fecha ao escolher, ao clicar fora, com Esc ou ao rolar a página. [NOVO] Aberto, o painel não atualiza.
  */
 
 import { clsx } from 'clsx';
-import { ArrowLeft, ArrowRightLeft, ChevronRight, Coffee, LoaderCircle, LogOut, MoreVertical, Play, Repeat, Unlock, UserCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, ChevronRight, Coffee, LoaderCircle, LogOut, MoreVertical, Pin, PinOff, Play, Repeat, Unlock, UserCheck, Users } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { SegurarAoVivo, useAcaoOperador, usePausasDisponiveis } from '../dados';
-import type { Classe, OndeTravado } from '../tipos';
+import { SegurarAoVivo, useAcaoOperador, useEquipesParaFixar, usePausasDisponiveis } from '../dados';
+import type { Classe, FixoPeloPainel, OndeTravado } from '../tipos';
 import { useRetorno } from '../ui/retorno';
 import { usePode } from '../sessao';
 
@@ -24,6 +24,8 @@ export interface Atendente {
   pausa?: string | null;
   travado?: OndeTravado | null;
   noRodizio?: boolean;
+  fixo?: boolean;
+  fixoPainel?: FixoPeloPainel | null;
 }
 
 const LARGURA = 264;
@@ -44,7 +46,7 @@ function Item({ icone, children, onClick, perigo, nota }: { icone: ReactNode; ch
 
 export function AcoesAtendente({ a }: { a: Atendente }) {
   const [aberto, setAberto] = useState(false);
-  const [tela, setTela] = useState<'acoes' | 'pausas'>('acoes');
+  const [tela, setTela] = useState<'acoes' | 'pausas' | 'equipes'>('acoes');
   const [pos, setPos] = useState<{ top: number; left: number; folha: boolean } | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -52,6 +54,7 @@ export function AcoesAtendente({ a }: { a: Atendente }) {
   const acao = useAcaoOperador();
   const { confirmar } = useRetorno();
   const pausas = usePausasDisponiveis(aberto && tela === 'pausas' ? a.ramal : null);
+  const equipes = useEquipesParaFixar(aberto && tela === 'equipes' ? a.ramal : null);
   const quem = a.nome ?? `ramal ${a.ramal}`;
   const pode = usePode('supervisor');
 
@@ -73,7 +76,7 @@ export function AcoesAtendente({ a }: { a: Atendente }) {
     const altura = menu.current?.offsetHeight ?? 280;
     const abaixo = r.bottom + 6 + altura <= window.innerHeight;
     setPos({ folha, top: abaixo ? r.bottom + 6 : Math.max(8, r.top - 6 - altura), left: Math.max(8, Math.min(r.right - LARGURA, window.innerWidth - LARGURA - 8)) });
-  }, [aberto, tela, pausas.data]);
+  }, [aberto, tela, pausas.data, equipes.data]);
 
   useEffect(() => {
     if (!aberto) return undefined;
@@ -82,7 +85,8 @@ export function AcoesAtendente({ a }: { a: Atendente }) {
       if (!menu.current?.contains(alvo) && !botao.current?.contains(alvo)) fechar();
     };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar(); };
-    const rolou = () => { if (window.innerWidth >= 640) fechar(); };
+    // rolar a lista do próprio menu (equipes, pausas) não fecha
+    const rolou = (e: Event) => { if (window.innerWidth >= 640 && !menu.current?.contains(e.target as Node)) fechar(); };
     document.addEventListener('mousedown', fora);
     document.addEventListener('touchstart', fora);
     document.addEventListener('keydown', esc);
@@ -146,6 +150,20 @@ export function AcoesAtendente({ a }: { a: Atendente }) {
           Liberar para o rodízio
         </Item>
       )}
+      <Item icone={<Pin className="size-4" />} onClick={() => setTela('equipes')}
+        nota={a.fixoPainel ? `Fixo${a.fixoPainel.equipe ? ` na equipe de ${a.fixoPainel.equipe}` : ''}` : a.fixo ? 'Já é fixo: escolha a equipe por aqui' : 'Vale todo dia, até alguém tirar'}>
+        <span className="flex items-center justify-between">{a.fixo || a.fixoPainel ? 'Trocar a equipe do fixo' : 'Tornar fixo na URA'}<ChevronRight className="size-4 text-slate-400" aria-hidden /></span>
+      </Item>
+      {(a.fixo || a.fixoPainel) && (
+        <Item icone={<PinOff className="size-4" />} nota="Volta a seguir o rodízio" onClick={() => executar({ acao: 'desafixar', ramal: a.ramal }, {
+          titulo: `Tirar ${quem} dos fixos?`,
+          texto: <p>Fica onde está agora e volta a seguir as regras do rodízio (meta, venda do dia e tempo livre). Vale até alguém tornar fixo de novo.</p>,
+          confirmar: 'Tirar dos fixos',
+          perigo: true,
+        })}>
+          Tirar dos fixos
+        </Item>
+      )}
       {!offline && (
         <Item icone={<LogOut className="size-4" />} perigo onClick={() => executar({ acao: 'deslogar', ramal: a.ramal }, {
           titulo: `Deslogar ${quem}?`,
@@ -173,6 +191,26 @@ export function AcoesAtendente({ a }: { a: Atendente }) {
     </>
   );
 
+  const fixar = (equipe: string | null) => executar({ acao: 'fixar', ramal: a.ramal, equipe }, {
+    titulo: `Tornar ${quem} fixo na URA?`,
+    texto: <p>{naUra ? 'Fica' : 'Vai agora para a URA e fica'} lá <b>todo dia, até alguém tirar dos fixos</b>: não sai por tempo livre nem no "Alocar todos no Ativo".{equipe && <> Se for mandado ao Ativo, vai para o grupo de <b>{equipe}</b>.</>}</p>,
+    confirmar: 'Tornar fixo',
+  });
+  const listaDeEquipes = (
+    <>
+      <button type="button" onClick={() => setTela('acoes')} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-noite-800">
+        <ArrowLeft className="size-4" aria-hidden /> Equipe de {quem}
+      </button>
+      {equipes.isLoading && <p className="flex items-center gap-2 px-3 py-2 text-slate-500"><LoaderCircle className="size-4 animate-spin" aria-hidden /> Buscando as equipes na Argus…</p>}
+      {equipes.isError && <p className="px-3 py-2 text-red-700 dark:text-red-300">Não foi possível buscar as equipes: {equipes.error.message}</p>}
+      {equipes.data?.equipes.map((e) => (
+        <Item key={e.nome} icone={<Users className="size-4 text-slate-400" />} onClick={() => fixar(e.nome)}
+          nota={[e.fixa && 'Equipe fixa na URA', e.nome === equipes.data.atual && 'Equipe dele na Argus hoje'].filter(Boolean).join(' · ') || undefined}>{e.nome}</Item>
+      ))}
+      {equipes.data?.equipes.length === 0 && <Item icone={<Pin className="size-4" />} onClick={() => fixar(null)}>Tornar fixo sem escolher equipe</Item>}
+    </>
+  );
+
   // [NOVO] Visualização: sem o menu de ações.
   if (!pode) return null;
   return (
@@ -190,7 +228,7 @@ export function AcoesAtendente({ a }: { a: Atendente }) {
             className={clsx('fixed z-50 animate-entrar border border-slate-200 bg-white p-1.5 text-sm shadow-xl dark:border-noite-700 dark:bg-noite-900',
               pos?.folha ? 'inset-x-0 bottom-0 max-h-[75vh] overflow-y-auto rounded-t-2xl pb-[max(0.5rem,env(safe-area-inset-bottom))]' : 'max-h-[70vh] overflow-y-auto rounded-xl',
               !pos && 'invisible')}>
-            {tela === 'acoes' ? acoes : listaDePausas}
+            {tela === 'acoes' ? acoes : tela === 'pausas' ? listaDePausas : listaDeEquipes}
           </div>
         </>,
         document.body,

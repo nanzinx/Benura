@@ -100,6 +100,7 @@ export const SECOES_DA_AJUDA: SecaoDaAjuda[] = [
     itens: [
       'Pausar (os tipos vêm da Argus), Sair da pausa, Ficar disponível e Deslogar (pede confirmação).',
       'Mandar para o Ativo ou Trazer para a URA. Quem é movido à mão fica travado onde foi posto até "Liberar para o rodízio" ou até virar o dia. Com "(no rodízio)" não tem trava: o rodízio segue mexendo nele (ocioso volta ao Ativo, atende lá e sobe de novo), e até virar o dia ele conta como elegível; se for fixo, nesse dia segue o rodízio como os demais.',
+      'Tornar fixo na URA: escolha a equipe e a pessoa fica fixa todo dia, até alguém clicar em "Tirar dos fixos". Entra também no comunicado dos Liberados da URA. A trava à mão continua existindo, vale só no dia e manda mais que o fixo: um fixo travado no Ativo fica no Ativo até liberar ou virar o dia.',
       'Embaixo do status de cada livre na URA: "sai em 0:45" é quanto falta para voltar ao Ativo (2 min mais a antiguidade). Se ele não sai, aparece o motivo: fixo, travado à mão, conta de supervisor ou sem grupo do Ativo (neste caso, defina o grupo do supervisor dele).',
       'Só vale para humanos da URA ou do Ativo. Cada ação fica no log com quem pediu.',
     ],

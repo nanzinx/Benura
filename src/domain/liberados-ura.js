@@ -24,6 +24,31 @@ function lerFixos(texto) {
   });
 }
 
+const comoNome = (s) => String(s).toLowerCase().replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+/** As palavras de `curto` abrem `completo`? "Pedro" e "Pedro Lima" abrem "Pedro Lima Souza". */
+const abreONome = (curto, completo) => `${normalizar(completo)} `.startsWith(`${normalizar(curto)} `);
+/** O mesmo nome completo (a Argus e o Carrossel às vezes cortam sobrenomes). */
+const mesmoNome = (a, b) => normalizar(a) === normalizar(b)
+  || (Math.min(normalizar(a).split(' ').length, normalizar(b).split(' ').length) > 1 && (abreONome(a, b) || abreONome(b, a)));
+
+/**
+ * [NOVO] Soma os fixos escolhidos no painel (menu do atendente) aos da configuração, sem repetir, e tira
+ * quem deixou de ser fixo lá. O do painel é casado pelo nome completo; no comunicado sai o primeiro nome.
+ * @param {Array<{ nome: string, obs: string }>} fixos
+ * @param {Array<{ fixo: boolean, nome: string|null }>} doPainel
+ */
+function juntarFixos(fixos, doPainel) {
+  const comNome = doPainel.filter((p) => p.nome);
+  const fora = comNome.filter((p) => !p.fixo);
+  const lista = fixos.filter((f) => !fora.some((p) => abreONome(f.nome, p.nome)));
+  for (const p of comNome.filter((x) => x.fixo)) {
+    if (lista.some((f) => (f.completo ? mesmoNome(f.completo, p.nome) : abreONome(f.nome, p.nome)))) continue;
+    const repetido = lista.some((f) => primeiroNome(f.nome) === primeiroNome(p.nome));
+    lista.push({ nome: comoNome(repetido ? p.nome : p.nome.trim().split(/\s+/)[0]), obs: '', completo: p.nome });
+  }
+  return lista;
+}
+
 /** "1,2,3" ou [1,2,3] → dias da semana (0 = domingo … 6 = sábado). Vazio → segunda a sexta. */
 function lerDiasOperacao(valor) {
   const lista = (Array.isArray(valor) ? valor : String(valor ?? '').split(','))
@@ -60,7 +85,7 @@ function calcular({ vendas, meta, fixos }) {
   const fixoDe = new Map();
   for (const f of fixos ?? []) {
     // O de maior venda com esse primeiro nome (o ranking já está em ordem).
-    const r = ranking.find((x) => !usados.has(x) && primeiroNome(x.nome) === primeiroNome(f.nome));
+    const r = ranking.find((x) => !usados.has(x) && (f.completo ? mesmoNome(x.nome, f.completo) : primeiroNome(x.nome) === primeiroNome(f.nome)));
     if (r) { usados.add(r); fixoDe.set(r, f); }
   }
   for (const r of ranking) {
@@ -124,6 +149,6 @@ function comunicado({ diaUra, diaVendas, meta, fixos, bateram }) {
 }
 
 module.exports = {
-  lerFixos, lerDiasOperacao, diaAnteriorComOperacao, calcular, comunicado, primeiroNome, normalizar, reais, somarDias,
+  lerFixos, juntarFixos, lerDiasOperacao, diaAnteriorComOperacao, calcular, comunicado, primeiroNome, normalizar, reais, somarDias,
   QUASE_PCT, DIAS_OPERACAO_PADRAO,
 };

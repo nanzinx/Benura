@@ -221,7 +221,8 @@ class RoteamentoService {
   }
 
   temFixos() {
-    return Boolean(this.regras.fixosUra?.length || this.regras.equipesFixasUra?.length);
+    return Boolean(this.regras.fixosUra?.length || this.regras.equipesFixasUra?.length
+      || Object.values(this.regras.fixosDoPainel?.() ?? {}).some((f) => f.fixo));
   }
 
   nomeDoRamal(ramal) {
@@ -466,6 +467,10 @@ class RoteamentoService {
       return travadoEm === 'ativo'
         ? { resultado: 'RETIDO_NO_ATIVO', texto: 'fica no Ativo: travado à mão pelo painel até liberarem' }
         : { resultado: 'RETIDO_NA_URA', texto: 'fica na URA: travado à mão pelo painel até liberarem' };
+    }
+    // [NOVO] Virou fixo pelo painel depois da carga: uma ida ao Ativo ainda pendente não o tira da URA.
+    if (registro.fila === Fila.ATIVO && !travadoEm && this.regras.fixosDoPainel?.()[ramal]?.fixo) {
+      return { resultado: 'RETIDO_NA_URA', texto: 'fica na URA: fixo pelo painel' };
     }
     // [NOVO] Conta operacional de supervisor: não sobe nem com venda, meta ou fixa (só travada à mão na URA).
     if (registro.fila === Fila.URA && !travadoEm && this.contasSupervisores?.eh(ramal)) {
