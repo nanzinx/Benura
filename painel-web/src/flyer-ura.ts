@@ -26,6 +26,27 @@ export const passosDoFlyer = (meta: number) => [
   { icone: 'trofeu', titulo: 'Garanta a próxima URA', texto: `Venda ${reaisInteiros(meta)} ou mais hoje.` },
 ] as const;
 
+/** [NOVO] O texto que vai junto com a imagem, no formato do comunicado (src/domain/liberados-ura.js). */
+export function textoDoFlyer(dia: string, meta: number): string {
+  return [
+    `📢 *URA — Hoje é dia de TODOS na URA (${dia.slice(8, 10)}/${dia.slice(5, 7)})*`,
+    '',
+    'Bom dia, time! Hoje a URA está *liberada para o time inteiro*:',
+    '👉 *Não precisa ter batido a meta* para ficar na URA hoje.',
+    '',
+    '📌 *Como fazer:*',
+    '1️⃣ *Fique Livre na Argus* — é assim que a ligação chega até você.',
+    '2️⃣ *Atenda com capricho* — o cliente já está na linha, esperando.',
+    '',
+    '🏆 *Garanta a próxima URA:*',
+    `👉 Venda *${reaisInteiros(meta)} ou mais hoje*.`,
+    '',
+    '⚠️ *ATENÇÃO:* todas as ligações serão *acompanhadas*. Caso seja identificado *qualquer desvio de conduta*, o colaborador será *banido da URA pelo restante do mês*.',
+    '',
+    'Bora pra cima! 🚀',
+  ].join('\n');
+}
+
 /** Ícones do lucide (24 × 24), os mesmos do painel. */
 const ICONES: Record<string, string[]> = {
   fone: ['M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3'],
