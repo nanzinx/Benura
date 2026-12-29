@@ -118,4 +118,14 @@ function lerTravas(arquivo, fusoHorario, agora = new Date()) {
   return (ramal) => ramais[String(ramal)]?.onde ?? null;
 }
 
-module.exports = { COMPONENTES, componenteAtivo, lerAutomacao, gravarAutomacao, aguardarAutomacaoLigada, lerSimulacao, lerRetencao, lerTravas };
+/**
+ * [NOVO] Fixos escolhidos no painel (FIXOS_PAINEL_FILE, rodizio/fixos-do-painel.js): o rodízio grava,
+ * o roteador e o painel leem. Não vira com o dia.
+ * @returns {Record<string, { fixo: boolean, nome: string|null, equipe: string|null, grupoId: number|null }>}
+ */
+function lerFixosDoPainel(arquivo) {
+  const ramais = lerJson(arquivo).dados?.ramais;
+  return ramais && typeof ramais === 'object' ? ramais : {};
+}
+
+module.exports = { lerFixosDoPainel, COMPONENTES, componenteAtivo, lerAutomacao, gravarAutomacao, aguardarAutomacaoLigada, lerSimulacao, lerRetencao, lerTravas };

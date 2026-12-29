@@ -237,6 +237,9 @@ function criarRotasDoRodizio({
   const deslogar = acao((c) => acoes.deslogar(c.ramal, quem(c)));
   const mover = acao((c) => acoes.mover(c.ramal, c.para, quem(c), { rodizio: c.rodizio === true }));
   const liberar = acao((c) => acoes.liberar(c.ramal, quem(c)));
+  const equipes = acao((c) => acoes.equipes(c.ramal));
+  const fixar = acao((c) => acoes.fixar(c.ramal, c.equipe ?? null, quem(c)));
+  const desafixar = acao((c) => acoes.desafixar(c.ramal, quem(c)));
 
   /** [NOVO] PUT /robos/modo { modo: automatico|panico|desligados } — o modo dos robôs, escolhido no painel. */
   async function definirModoRobos({ corpo }) {
@@ -371,6 +374,9 @@ function criarRotasDoRodizio({
     { metodo: 'POST', caminho: '/operadores/deslogar', handler: deslogar, protegida: true },
     { metodo: 'POST', caminho: '/operadores/mover', handler: mover, protegida: true },
     { metodo: 'POST', caminho: '/operadores/liberar', handler: liberar, protegida: true },
+    { metodo: 'POST', caminho: '/operadores/equipes', handler: equipes, protegida: true },
+    { metodo: 'POST', caminho: '/operadores/fixar', handler: fixar, protegida: true },
+    { metodo: 'POST', caminho: '/operadores/desafixar', handler: desafixar, protegida: true },
     { metodo: 'GET', caminho: '/ura', handler: paginaUra },
     { metodo: 'POST', caminho: '/ura/cheia', handler: ligarUraCheia, protegida: true },
     { metodo: 'DELETE', caminho: '/ura/cheia', handler: desligarUraCheia, protegida: true },

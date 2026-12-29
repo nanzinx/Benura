@@ -28,6 +28,7 @@ const { Interruptor } = require('./interruptor');
 const { TermometroUra } = require('./termometro-ura');
 const { StatusUra } = require('./status-ura');
 const { RetencaoAtivo } = require('./retencao-ativo');
+const { FixosDoPainel } = require('./fixos-do-painel');
 const { TravasManuais } = require('./travas-manuais');
 const { ModoRobos } = require('./modo-robos');
 const { GrupoRobos } = require('./grupo-robos');
@@ -68,6 +69,7 @@ const configDoRodizio = (cfg) => ({
   esperaLoginMs: cfg.argus.esperaLoginMs,
   alinharAposMs: cfg.argus.alinharAposMs,
   fusoHorario: cfg.agenda.fusoHorario,
+  equipesFixasUra: cfg.regras.equipesFixasUra,
   fixosPermanentesUra: cfg.regras.fixosPermanentesUra,
   elegiveisPermanentesUra: cfg.regras.elegiveisPermanentesUra,
 });
@@ -126,6 +128,8 @@ function montarRodizio(overrides, { papel: pedido = null } = {}) {
   });
   // [NOVO] Webhook de transferências: cada operador movido entre URA e Ativo avisa os clientes cadastrados.
   const webhooksClientes = comPessoas ? montarWebhooksClientes(cfg, diretorio, log) : null;
+  // [NOVO] "Tornar fixo na URA" no menu do atendente: vale até alguém tirar (o roteador lê o mesmo arquivo).
+  const fixosPainel = comPessoas ? new FixosDoPainel({ arquivo: cfg.automacao.arquivoFixosDoPainel, logger: log.filho('rodizio') }) : null;
   const rodizio = new RodizioService({
     papel,
     client,
@@ -143,11 +147,14 @@ function montarRodizio(overrides, { papel: pedido = null } = {}) {
     diretorio: comPessoas ? diretorio : null,
     // [NOVO] Contas operacionais de supervisores: não ficam na URA.
     contasSupervisores: comPessoas ? new ContasDeSupervisores({ diretorio, cfg: cfg.regras.contasSupervisores, logger: log.filho('rodizio') }) : null,
-    elegiveis: comPessoas && cfgRodizio.soElegiveis ? montarElegiveis(cfg, diretorio, log.filho('rodizio')) : null,
+    elegiveis: comPessoas && cfgRodizio.soElegiveis ? montarElegiveis(cfg, diretorio, fixosPainel, log.filho('rodizio')) : null,
     ajuste: comRobos ? montarAjuste(cfgRodizio, cfg.agenda.fusoHorario, log.filho('robos')) : null,
     uraCheia: comPessoas ? new UraCheia({ arquivo: cfgRodizio.arquivoUraCheia, fusoHorario: cfg.agenda.fusoHorario, logger: log.filho('rodizio') }) : null,
     // Fixos e equipes fixas (ex.: a do Robson): ficam na URA de vez, sem a regra do ocioso.
-    fixos: comPessoas && cfg.regras.fixosPermanentesUra ? lerFixos(cfg, diretorio) : null,
+    // [NOVO] FIXOS_PERMANENTES_URA=false: só os do painel ficam de vez.
+    fixos: comPessoas ? lerFixos(cfg.regras.fixosPermanentesUra ? cfg.regras : {}, diretorio, fixosPainel) : null,
+    fixosDaBase: comPessoas ? lerFixos(cfg.regras, diretorio, null) : null,
+    fixosPainel,
     // [NOVO] botão "Regra do fixo": elegíveis do dia na URA de vez (desligado = regra do ocioso)
     regraDoFixo: comPessoas ? new Interruptor({
       nome: 'Regra do fixo (elegíveis do dia na URA de vez)', arquivo: cfgRodizio.arquivoRegraDoFixo, padrao: cfgRodizio.elegiveisPermanentesUra, logger: log.filho('rodizio'),
@@ -206,15 +213,15 @@ function montarRisco({ cfgRodizio, cfgVigias, client, rodizio, log }) {
   return { perfis, desligaRobos, vigia };
 }
 
-/** Ramais dos fixos (OPERADORES_FIXOS_URA e EQUIPES_FIXAS_URA, menos FORA_DOS_FIXOS_URA), pelo diretório da Argus. */
-const lerFixos = (cfg, diretorio) => async () => {
+/** Ramais dos fixos (OPERADORES_FIXOS_URA e EQUIPES_FIXAS_URA, menos FORA_DOS_FIXOS_URA, e [NOVO] os do painel), pelo diretório da Argus. */
+const lerFixos = (regras, diretorio, fixosPainel) => async () => {
   await diretorio.atualizar();
-  return resolverFixos(diretorio, cfg.regras).ramais;
+  return resolverFixos(diretorio, { ...regras, fixosDoPainel: () => fixosPainel?.todos() ?? {} }).ramais;
 };
 
 /** Lista do dia do roteador; sem ela, só os fixos (resolvidos pelo diretório da Argus). */
-function montarElegiveis(cfg, diretorio, logger) {
-  return new ElegiveisUra({ arquivo: cfg.rodizio.arquivoVendas, fusoHorario: cfg.agenda.fusoHorario, logger, fixos: lerFixos(cfg, diretorio) });
+function montarElegiveis(cfg, diretorio, fixosPainel, logger) {
+  return new ElegiveisUra({ arquivo: cfg.rodizio.arquivoVendas, fusoHorario: cfg.agenda.fusoHorario, logger, fixos: lerFixos(cfg.regras, diretorio, fixosPainel) });
 }
 
 /**

@@ -129,6 +129,7 @@ async function iniciarRodizio({ grupos = GRUPOS_BASE, status = STATUS_BASE, usua
       RODIZIO_STATUS_URA_FILE: path.join(pasta, 'state-status-ura.json'),
       RETENCAO_ATIVO_FILE: path.join(pasta, 'state-retencao-ativo.json'),
       TRAVAS_MANUAIS_FILE: path.join(pasta, 'state-travas-manuais.json'),
+      FIXOS_PAINEL_FILE: path.join(pasta, 'state-fixos-painel.json'),
       ROBOS_MODO_FILE: path.join(pasta, 'state-robos-modo.json'),
       RODIZIO_ESTATISTICAS_FILE: path.join(pasta, 'state-estatisticas-dia.json'),
       AUTOMACAO_FILE: path.join(pasta, 'state-automacao.json'),

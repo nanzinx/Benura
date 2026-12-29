@@ -94,6 +94,28 @@ class AcoesOperador {
     return { ok: true, estavaTravado: await this.rodizio.liberarTrava(r, por) };
   }
 
+  /** [NOVO] As equipes para escolher ao tornar fixo. */
+  async equipes(ramal) {
+    this.exigirHumano(ramal);
+    return this.rodizio.equipesParaFixar(String(ramal));
+  }
+
+  /** [NOVO] Fixo na URA todo dia, até tirarem (a trava de mover() vale só no dia). */
+  async fixar(ramal, equipe = null, por = null) {
+    this.exigirHumano(ramal);
+    if (equipe != null && (typeof equipe !== 'string' || equipe.length > 120)) throw new AcaoRecusada('equipe inválida');
+    const r = await this.rodizio.fixarNaUra(String(ramal), equipe, por);
+    if (!r.ok) throw new AcaoRecusada(r.erro, 409);
+    return r;
+  }
+
+  async desafixar(ramal, por = null) {
+    this.exigirHumano(ramal);
+    const r = await this.rodizio.tirarDosFixos(String(ramal), por);
+    if (!r.ok) throw new AcaoRecusada(r.erro, 409);
+    return r;
+  }
+
   /** Chama a Argus (ou simula em DRY_RUN), loga e relê o status dele para o painel mudar logo. */
   async executar(descricao, por, ramal, fn) {
     const quem = por ? ` (${por})` : '';

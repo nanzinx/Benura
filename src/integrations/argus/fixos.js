@@ -2,17 +2,20 @@
 /**
  * Ramais dos fixos na URA, pelo diretório da Argus: OPERADORES_FIXOS_URA
  * (ramais ou nomes) e EQUIPES_FIXAS_URA (toda a equipe de cada supervisor), menos
- * FORA_DOS_FIXOS_URA (ramais ou nomes).
+ * FORA_DOS_FIXOS_URA (ramais ou nomes). [NOVO] Por cima de tudo, os escolhidos no painel.
  * Usado pelo roteador (carga do dia) e pelo rodízio (sem a lista do dia, só os
  * fixos sobem para a URA).
  */
 
+const { normalizarNome } = require('../../utils/texto');
+
 /**
  * @param {import('./diretorio-operadores.service').DiretorioOperadores} diretorio - já carregado
- * @param {{ fixosUra?: string[], equipesFixasUra?: string[], foraDosFixosUra?: string[] }} regras
+ * @param {{ fixosUra?: string[], equipesFixasUra?: string[], foraDosFixosUra?: string[],
+ *   fixosDoPainel?: () => Record<string, { fixo: boolean, nome?: string|null }> }} regras
  * @returns {{ ramais: Set<string>, fora: Set<string>, faltando: Array<{ item: string, onde: string, motivo: string }> }}
  */
-function resolverFixos(diretorio, { fixosUra = [], equipesFixasUra = [], foraDosFixosUra = [] }) {
+function resolverFixos(diretorio, { fixosUra = [], equipesFixasUra = [], foraDosFixosUra = [], fixosDoPainel = () => ({}) }) {
   const ramais = new Set();
   const fora = new Set();
   const faltando = [];
@@ -31,7 +34,24 @@ function resolverFixos(diretorio, { fixosUra = [], equipesFixasUra = [], foraDos
   // Quem saiu da equipe (e ainda aparece com o supervisor antigo na Argus) fica de fora.
   for (const item of foraDosFixosUra) tentar(fora, item, 'FORA_DOS_FIXOS_URA', () => operadorFixo(diretorio, item));
   for (const r of fora) ramais.delete(r);
+  for (const [ramal, f] of Object.entries(fixosDoPainel())) {
+    if (outroDono(diretorio, ramal, f.nome)) {
+      faltando.push({ item: ramal, onde: 'Fixos do painel', motivo: `era de ${f.nome} e mudou de dono na Argus` });
+    } else if (f.fixo) ramais.add(ramal);
+    else ramais.delete(ramal);
+  }
   return { ramais, faltando, fora };
+}
+
+/** O ramal foi para outra pessoa depois da escolha no painel? (sem o nome ou sem o diretório, vale a escolha) */
+function outroDono(diretorio, ramal, nome) {
+  if (!nome) return false;
+  try {
+    const atual = diretorio.operadorPorRamal(ramal)?.nome;
+    return Boolean(atual) && normalizarNome(atual) !== normalizarNome(nome);
+  } catch {
+    return false;
+  }
 }
 
 function operadorFixo(diretorio, item) {

@@ -29,6 +29,7 @@ const { criarNotificador } = require('../notificacoes');
 const { textoDoResumo } = require('../notificacoes/resumo-do-dia');
 const { VigiaSaude } = require('./vigia-saude');
 const { LiberadosUra } = require('./liberados-ura');
+const { lerFixosDoPainel } = require('../utils/automacao');
 const { FonteVendasCarrossel } = require('../integrations/vendas/fonte-carrossel');
 const { CarrosselClient } = require('../integrations/carrossel/carrossel.client');
 const { CarrosselMockClient } = require('../integrations/carrossel/carrossel.mock-client');
@@ -102,7 +103,7 @@ function montarLiberadosUra({ cfg, log, notificador }) {
   // O registro no log é o mesmo dos outros avisos (o NotificadorWebhook usa `registro` ou ele mesmo).
   const registro = notificador.registro ?? notificador;
   const grupo = c.webhook.url ? new NotificadorWebhook({ url: c.webhook.url, token: c.webhook.token, registro, logger: lg }) : null;
-  return new LiberadosUra({ fonte, cfg: c, fuso: cfg.agenda.fusoHorario, logger: lg, grupo });
+  return new LiberadosUra({ fonte, cfg: c, fuso: cfg.agenda.fusoHorario, logger: lg, grupo, fixosDoPainel: () => lerFixosDoPainel(cfg.automacao.arquivoFixosDoPainel) });
 }
 
 /** [NOVO] Às 18:00, antes de a agenda desligar: o relatório do dia (do rodízio, ainda no ar) vira aviso. */

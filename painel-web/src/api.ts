@@ -1,7 +1,7 @@
 /** Cliente da API do benura-painel. Escrita leva o cabeçalho X-Painel (o servidor exige). */
 
 import type {
-  ClienteDeRisco, ClienteWebhook, Componente, ConfiguracaoEmUso, Dia, EstadoAutomacao, MetricasHoje, ModoRobos, OndeTravado, PausaDaArgus, RespostaInterruptor, RelatorioDoPeriodo, ResultadoAcao, ResultadoEsteira, ResultadoRetomada, ResultadoTesteAviso,
+  ClienteDeRisco, ClienteWebhook, Componente, ConfiguracaoEmUso, Dia, EquipesParaFixar, EstadoAutomacao, MetricasHoje, ModoRobos, OndeTravado, PausaDaArgus, RespostaInterruptor, RelatorioDoPeriodo, ResultadoAcao, ResultadoEsteira, ResultadoRetomada, ResultadoTesteAviso,
   ResultadoTransferencia, ResumoLiberados, StatusDaUra, StatusRoteador, StatusUra, Visao,
 } from './tipos';
 import type { Papel, UsuarioDaSessao } from './sessao';
@@ -92,6 +92,7 @@ export const api = {
   enviarLiberados: (data: string) => pedir<{ ok: boolean; erro: string | null }>('POST', '/api/liberados-ura/enviar', { data }),
   // [NOVO] ações por atendente (Painel ARGUS)
   pausasDisponiveis: (ramal: string) => pedir<{ pausas: PausaDaArgus[] }>('POST', '/api/operadores/pausas', { ramal }),
+  equipesParaFixar: (ramal: string) => pedir<EquipesParaFixar>('POST', '/api/operadores/equipes', { ramal }),
   acaoOperador: (pedido: PedidoAcao) => {
     const { acao, ...corpo } = pedido;
     return pedir<ResultadoAcao>('POST', `/api/operadores/${acao}`, corpo);
@@ -114,5 +115,6 @@ export interface Usuario {
 /** [NOVO] uma ação por atendente: a rota e o corpo (ramal, e o que a ação pede) */
 export type PedidoAcao =
   | { acao: 'pausar'; ramal: string; idPausa: number }
-  | { acao: 'sair-pausa' | 'ficar-disponivel' | 'deslogar' | 'liberar'; ramal: string }
+  | { acao: 'sair-pausa' | 'ficar-disponivel' | 'deslogar' | 'liberar' | 'desafixar'; ramal: string }
+  | { acao: 'fixar'; ramal: string; equipe: string | null }
   | { acao: 'mover'; ramal: string; para: OndeTravado; rodizio?: boolean };
