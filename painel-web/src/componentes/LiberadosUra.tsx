@@ -20,6 +20,7 @@ import { semAcesso, usePode } from '../sessao';
 import type { RegistroLiberados, ResumoLiberados, VendedorLiberados } from '../tipos';
 import { Botao, ComoFunciona, Esqueleto, Segmentado, Selo, useAberto, Vazio } from '../ui/base';
 import { useRetorno } from '../ui/retorno';
+import { BalaoWhatsapp } from './BalaoWhatsapp';
 import { BotaoFlyerUra } from './FlyerUra';
 
 const AVATARES = [
@@ -359,11 +360,6 @@ function Ranking({ reg }: { reg: RegistroLiberados }) {
   );
 }
 
-/** "*negrito*" do WhatsApp vira <strong>. */
-function textoWhatsapp(texto: string) {
-  return texto.split(/(\*[^*\n]+\*)/g).map((parte, i) => (parte.startsWith('*') && parte.endsWith('*') && parte.length > 2 ? <strong key={i}>{parte.slice(1, -1)}</strong> : parte));
-}
-
 function useContagem(ativo: boolean) {
   const [seg, setSeg] = useState(() => faltaAte(agoraEmSegundos(), HORA_DO_COMUNICADO));
   useEffect(() => {
@@ -390,11 +386,8 @@ function Comunicado({ r, reg }: { r: ResumoLiberados; reg: RegistroLiberados }) 
     <div className="min-w-0">
       <Painel titulo="Comunicado do grupo"
         descricao={deHoje ? (falta > 0 ? <>Mandar até {HORA_DO_COMUNICADO}: faltam <b className="tabular-nums">{contagem(falta)}</b>.</> : <>Já passou das {HORA_DO_COMUNICADO}.</>) : `Comunicado de ${dataBr(reg.diaUra)}.`}>
-        <div className="mx-4 max-h-[26rem] overflow-y-auto rounded-xl bg-[#e5ddd5] p-3 dark:bg-[#0b141a]">
-          <div className="ml-auto max-w-[95%] rounded-lg rounded-tr-none bg-[#d9fdd3] px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap text-slate-900 shadow-sm dark:bg-[#005c4b] dark:text-slate-50">
-            {textoWhatsapp(reg.texto ?? '')}
-            <span className="mt-1 block text-right text-[11px] opacity-60">{new Date(reg.geradoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} ✓✓</span>
-          </div>
+        <div className="mx-4">
+          <BalaoWhatsapp texto={reg.texto ?? ''} rodape={<>{new Date(reg.geradoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} ✓✓</>} />
         </div>
         <div className="flex flex-wrap items-center gap-2 p-4">
           <Botao icone={copiado ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />} onClick={() => copiar(reg.texto ?? '')}>{copiado ? 'Copiado' : 'Copiar'}</Botao>

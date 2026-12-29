@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diaDoFlyer, passosDoFlyer } from './flyer-ura';
+import { diaDoFlyer, passosDoFlyer, textoDoFlyer } from './flyer-ura';
 
 describe('flyer "todos na URA"', () => {
   it('escreve o dia da semana e a data', () => {
@@ -9,5 +9,12 @@ describe('flyer "todos na URA"', () => {
 
   it('usa a meta configurada', () => {
     expect(passosDoFlyer(60000).at(-1)?.texto).toBe('Venda R$ 60.000 ou mais hoje.');
+  });
+
+  it('o texto traz a data, a meta e o aviso das ligações', () => {
+    const t = textoDoFlyer('2026-12-29', 60000);
+    expect(t).toMatch(/^📢 \*URA — Hoje é dia de TODOS na URA \(29\/12\)\*/);
+    expect(t).toContain('*R$ 60.000 ou mais hoje*');
+    expect(t).toContain('*banido da URA pelo restante do mês*');
   });
 });
